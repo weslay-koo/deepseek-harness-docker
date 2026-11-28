@@ -1,0 +1,99 @@
+# syntax=docker/dockerfile:1.7
+#
+# 从官方源码构建 DSH 运行时镜像,不含 Chromium/Xvfb/noVNC,适合无桌面的 ARM64 设备。
+#
+# 构建示例:
+#   docker build -t dsh-source:0.2.3-alpha.2 .
+#   docker buildx build --platform linux/arm64 -t dsh-source:0.2.3-alpha.2 --load .
+#
+# 说明:
+#   - 构建阶段需要 Node 24.22.3+ 与 8 GB 以上内存(tsc 用了 --max-old-space-size=8192)。
+#   - 交叉构建 arm64 需要 qemu(binfmt),否则请在 arm64 主机上构建。
+#   - 依赖从 pnpm 锁文件安装;源码固定在 DSH_REF 对应的 tag。
+
+ARG NODE_IMAGE=docker.io/library/node:24.22.3-trixie
+ARG RUNTIME_IMAGE=docker.io/library/node:24.22.3-trixie-slim
+
+FROM ${NODE_IMAGE} AS builder
+
+ARG DSH_REF=dsh-v0.2.3-alpha.2
+ARG PNPM_VERSION=11.28.5
+ARG DSH_REPOSITORY=https://github.com/deepseek-ai/deepseek-harness.git
+
+RUN apt-get update \
+    && apt-get install --yes --no-install-recommends \
+      ca-certificates \
+      git \
+      python3 \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /src
+
+RUN git clone --depth 1 --branch "${DSH_REF}" "${DSH_REPOSITORY}" . \
+    && test "$(node -p 'require("./apps/cli/package.json").version')" != ""
+
+RUN corepack enable && corepack prepare "pnpm@${PNPM_VERSION}" --activate
+
+# 依赖安装与构建分开,便于缓存;store 用 BuildKit 缓存加速重复构建。
+RUN --mount=type=cache,target=/pnpm-store \
+    pnpm install --frozen-lockfile --store-dir /pnpm-store
+
+RUN pnpm run build
+
+# 只保留 @deepseek-ai/dsh 及其生产依赖,得到可直接运行的独立目录。
+RUN pnpm --filter @deepseek-ai/dsh --prod deploy /out \
+    && test -f /out/lib/bin.js \
+    && node /out/lib/bin.js --version
+
+FROM ${RUNTIME_IMAGE}
+
+ARG WITH_BUILD_TOOLS=0
+
+# 编码类 Agent 常用的最小工具集;需要编译时用 --build-arg WITH_BUILD_TOOLS=1。
+RUN apt-get update \
+    && apt-get install --yes --no-install-recommends \
+      bash \
+      ca-certificates \
+      curl \
+      git \
+      jq \
+      less \
+      procps \
+      python3 \
+      ripgrep \
+      rsync \
+      tini \
+      unzip \
+      xz-utils \
+      zip \
+    && if [ "${WITH_BUILD_TOOLS}" = "1" ]; then \
+         apt-get install --yes --no-install-recommends build-essential; \
+       fi \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=builder /out /opt/dsh
+COPY dsh-web-relay.cjs /opt/dsh-web-relay.cjs
+COPY web.cordis.patch.yml /opt/dsh-web.cordis.patch.yml
+COPY entrypoint.sh /usr/local/bin/dsh-entrypoint
+
+RUN chmod 0755 /usr/local/bin/dsh-entrypoint \
+    && chmod 0644 /opt/dsh-web-relay.cjs /opt/dsh-web.cordis.patch.yml \
+    && test "$(node /opt/dsh/lib/bin.js --version)" != ""
+
+ENV DSH_HOME=/home/node/.dsh \
+    HOME=/workspace \
+    DSH_TELEMETRY_DISABLED=1 \
+    NARB_DISABLE_NATIVE_CACHE=1
+
+RUN mkdir -p "${DSH_HOME}" /workspace \
+    && chown -R node:node "${DSH_HOME}" /workspace
+
+USER node
+WORKDIR /workspace
+EXPOSE 3080
+
+HEALTHCHECK --interval=30s --timeout=3s --start-period=20s --retries=3 \
+  CMD node -e "fetch('http://127.0.0.1:3080/').then(r=>process.exit(r.status===401?0:1)).catch(()=>process.exit(1))"
+
+ENTRYPOINT ["/usr/bin/tini", "--", "/usr/local/bin/dsh-entrypoint"]
+CMD ["web", "--patch", "/opt/dsh-web.cordis.patch.yml", "--no-open"]

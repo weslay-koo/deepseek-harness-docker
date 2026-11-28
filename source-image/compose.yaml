@@ -1,0 +1,41 @@
+# 自源码镜像的独立 Compose:无桌面、只绑 ZeroTier 地址、带资源上限。
+#
+#   export DSH_ZT_IP=10.147.17.5
+#   export DSH_WORKSPACE=/mnt/hdd/dsh/workspace
+#   docker compose up -d --build
+#
+# 构建在首次 up 时执行,耗时取决于设备/网络;建议在 PC 上构建后导入。
+services:
+  dsh:
+    build:
+      context: .
+      args:
+        DSH_REF: ${DSH_REF:-dsh-v0.2.3-alpha.2}
+        WITH_BUILD_TOOLS: ${WITH_BUILD_TOOLS:-0}
+    image: ${DSH_IMAGE:-dsh-source:0.2.3-alpha.2}
+    ports:
+      - "${DSH_ZT_IP:?设置 NAS 的 ZeroTier 地址}:${DSH_PORT:-3080}:3080"
+    environment:
+      DSH_HOME: /home/node/.dsh
+      HOME: /workspace
+      DSH_TELEMETRY_DISABLED: "1"
+      NARB_DISABLE_NATIVE_CACHE: "1"
+      # 共享 key 可直接注入;留空则在各自实例的设置页配置。
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+    volumes:
+      - dsh-home:/home/node/.dsh
+      - ${DSH_WORKSPACE:-dsh-workspace}:/workspace
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=256m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 256
+    mem_limit: ${DSH_MEM_LIMIT:-1g}
+    restart: unless-stopped
+
+volumes:
+  dsh-home:
+  dsh-workspace:
