@@ -16,6 +16,12 @@
 name: Build DSH source image (arm64)
 
 on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'source-image/**'
+      - '.github/workflows/build-dsh-source-image.yml'
   workflow_dispatch:
     inputs:
       dsh_ref:
@@ -36,7 +42,7 @@ permissions:
   packages: write
 
 concurrency:
-  group: dsh-source-image-${{ inputs.image_tag }}
+  group: dsh-source-image-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -64,10 +70,10 @@ jobs:
           context: ./source-image
           platforms: linux/arm64
           push: true
-          tags: ghcr.io/${{ github.repository }}/dsh-source:${{ inputs.image_tag }}
+          tags: ghcr.io/${{ github.repository }}/dsh-source:${{ inputs.image_tag || '0.2.3-alpha.2-arm64' }}
           build-args: |
-            DSH_REF=${{ inputs.dsh_ref }}
-            WITH_BUILD_TOOLS=${{ inputs.with_build_tools }}
+            DSH_REF=${{ inputs.dsh_ref || 'dsh-v0.2.3-alpha.2' }}
+            WITH_BUILD_TOOLS=${{ inputs.with_build_tools || '1' }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
@@ -76,12 +82,12 @@ jobs:
           {
             echo "### DSH source image"
             echo ""
-            echo "- tag: \`ghcr.io/${{ github.repository }}/dsh-source:${{ inputs.image_tag }}\`"
+            echo "- tag: \`ghcr.io/${{ github.repository }}/dsh-source:${{ inputs.image_tag || '0.2.3-alpha.2-arm64' }}\`"
             echo "- platform: linux/arm64, native runner"
-            echo "- DSH ref: \`${{ inputs.dsh_ref }}\`"
+            echo "- DSH ref: \`${{ inputs.dsh_ref || 'dsh-v0.2.3-alpha.2' }}\`"
             echo ""
             echo "设备侧:"
             echo '```bash'
-            echo "docker pull ghcr.io/${{ github.repository }}/dsh-source:${{ inputs.image_tag }}"
+            echo "docker pull ghcr.io/${{ github.repository }}/dsh-source:${{ inputs.image_tag || '0.2.3-alpha.2-arm64' }}"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
