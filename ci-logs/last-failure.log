@@ -1,0 +1,400 @@
+
+#12 [stage-1 2/9] RUN apt-get update     && apt-get install --yes --no-install-recommends       bash       ca-certificates       curl       git       jq       less       procps       python3       ripgrep       rsync       tini       unzip       xz-utils       zip     && if [ "1" = "1" ]; then          apt-get install --yes --no-install-recommends build-essential;        fi     && rm -rf /var/lib/apt/lists/*
+#12 19.30 Preparing to unpack .../32-gcc-14-aarch64-linux-gnu_14.2.0-19_arm64.deb ...
+#12 19.31 Unpacking gcc-14-aarch64-linux-gnu (14.2.0-19) ...
+#12 ...
+
+#16 [builder  5/10] RUN corepack enable && corepack prepare "pnpm@11.28.5" --activate
+#16 0.285 Preparing pnpm@11.28.5 for immediate activation...
+#16 DONE 1.5s
+
+#17 [builder  6/10] RUN --mount=type=cache,target=/pnpm-store     pnpm install --frozen-lockfile --store-dir /pnpm-store
+#17 ...
+
+#12 [stage-1 2/9] RUN apt-get update     && apt-get install --yes --no-install-recommends       bash       ca-certificates       curl       git       jq       less       procps       python3       ripgrep       rsync       tini       unzip       xz-utils       zip     && if [ "1" = "1" ]; then          apt-get install --yes --no-install-recommends build-essential;        fi     && rm -rf /var/lib/apt/lists/*
+#12 19.83 Selecting previously unselected package gcc-14.
+#12 19.83 Preparing to unpack .../33-gcc-14_14.2.0-19_arm64.deb ...
+#12 19.83 Unpacking gcc-14 (14.2.0-19) ...
+#12 19.85 Selecting previously unselected package gcc-aarch64-linux-gnu.
+#12 19.86 Preparing to unpack .../34-gcc-aarch64-linux-gnu_4%3a14.2.0-1_arm64.deb ...
+#12 19.86 Unpacking gcc-aarch64-linux-gnu (4:14.2.0-1) ...
+#12 19.87 Selecting previously unselected package gcc.
+#12 19.87 Preparing to unpack .../35-gcc_4%3a14.2.0-1_arm64.deb ...
+#12 19.87 Unpacking gcc (4:14.2.0-1) ...
+#12 19.89 Selecting previously unselected package libstdc++-14-dev:arm64.
+#12 19.89 Preparing to unpack .../36-libstdc++-14-dev_14.2.0-19_arm64.deb ...
+#12 19.89 Unpacking libstdc++-14-dev:arm64 (14.2.0-19) ...
+#12 20.05 Selecting previously unselected package g++-14-aarch64-linux-gnu.
+#12 20.05 Preparing to unpack .../37-g++-14-aarch64-linux-gnu_14.2.0-19_arm64.deb ...
+#12 20.06 Unpacking g++-14-aarch64-linux-gnu (14.2.0-19) ...
+#12 20.64 Selecting previously unselected package g++-14.
+#12 20.65 Preparing to unpack .../38-g++-14_14.2.0-19_arm64.deb ...
+#12 20.66 Unpacking g++-14 (14.2.0-19) ...
+#12 20.70 Selecting previously unselected package g++-aarch64-linux-gnu.
+#12 20.70 Preparing to unpack .../39-g++-aarch64-linux-gnu_4%3a14.2.0-1_arm64.deb ...
+#12 20.75 Unpacking g++-aarch64-linux-gnu (4:14.2.0-1) ...
+#12 20.85 Selecting previously unselected package g++.
+#12 20.85 Preparing to unpack .../40-g++_4%3a14.2.0-1_arm64.deb ...
+#12 20.85 Unpacking g++ (4:14.2.0-1) ...
+#12 20.86 Selecting previously unselected package make.
+#12 20.86 Preparing to unpack .../41-make_4.4.1-2_arm64.deb ...
+#12 20.87 Unpacking make (4.4.1-2) ...
+#12 20.90 Selecting previously unselected package libdpkg-perl.
+#12 20.90 Preparing to unpack .../42-libdpkg-perl_1.22.22_all.deb ...
+#12 20.90 Unpacking libdpkg-perl (1.22.22) ...
+#12 20.94 Selecting previously unselected package patch.
+#12 20.94 Preparing to unpack .../43-patch_2.8-2+deb13u1_arm64.deb ...
+#12 20.94 Unpacking patch (2.8-2+deb13u1) ...
+#12 20.96 Selecting previously unselected package dpkg-dev.
+#12 20.96 Preparing to unpack .../44-dpkg-dev_1.22.22_all.deb ...
+#12 20.96 Unpacking dpkg-dev (1.22.22) ...
+#12 21.02 Selecting previously unselected package build-essential.
+#12 21.02 Preparing to unpack .../45-build-essential_12.12_arm64.deb ...
+#12 21.03 Unpacking build-essential (12.12) ...
+#12 21.05 Setting up binutils-common:arm64 (2.44-3) ...
+#12 21.05 Setting up linux-libc-dev (6.12.118-1) ...
+#12 21.05 Setting up libctf-nobfd0:arm64 (2.44-3) ...
+#12 21.06 Setting up libgomp1:arm64 (14.2.0-19) ...
+#12 21.06 Setting up bzip2 (1.0.8-6) ...
+#12 21.06 Setting up libsframe1:arm64 (2.44-3) ...
+#12 21.06 Setting up libjansson4:arm64 (2.14-2+b3) ...
+#12 21.06 Setting up rpcsvc-proto (1.4.3-1+b1) ...
+#12 21.07 Setting up make (4.4.1-2) ...
+#12 21.07 Setting up libmpfr6:arm64 (4.2.2-1) ...
+#12 21.07 Setting up libmpc3:arm64 (1.3.1-1+b3) ...
+#12 21.07 Setting up libatomic1:arm64 (14.2.0-19) ...
+#12 21.07 Setting up patch (2.8-2+deb13u1) ...
+#12 21.08 Setting up libdpkg-perl (1.22.22) ...
+#12 21.08 Setting up libubsan1:arm64 (14.2.0-19) ...
+#12 21.08 Setting up libhwasan0:arm64 (14.2.0-19) ...
+#12 21.08 Setting up libcrypt-dev:arm64 (1:4.4.38-1) ...
+#12 21.09 Setting up libasan8:arm64 (14.2.0-19) ...
+#12 21.09 Setting up libtsan2:arm64 (14.2.0-19) ...
+#12 21.09 Setting up libbinutils:arm64 (2.44-3) ...
+#12 21.10 Setting up libisl23:arm64 (0.27-1) ...
+#12 21.10 Setting up libc-dev-bin (2.41-12+deb13u5) ...
+#12 21.10 Setting up libcc1-0:arm64 (14.2.0-19) ...
+#12 21.10 Setting up liblsan0:arm64 (14.2.0-19) ...
+#12 21.10 Setting up libitm1:arm64 (14.2.0-19) ...
+#12 21.11 Setting up libctf0:arm64 (2.44-3) ...
+#12 21.11 Setting up binutils-aarch64-linux-gnu (2.44-3) ...
+#12 21.11 Setting up libgprofng0:arm64 (2.44-3) ...
+#12 21.12 Setting up cpp-14-aarch64-linux-gnu (14.2.0-19) ...
+#12 21.12 Setting up libc6-dev:arm64 (2.41-12+deb13u5) ...
+#12 21.12 Setting up libgcc-14-dev:arm64 (14.2.0-19) ...
+#12 21.12 Setting up libstdc++-14-dev:arm64 (14.2.0-19) ...
+#12 21.12 Setting up binutils (2.44-3) ...
+#12 21.13 Setting up dpkg-dev (1.22.22) ...
+#12 21.13 Setting up cpp-aarch64-linux-gnu (4:14.2.0-1) ...
+#12 21.13 Setting up cpp-14 (14.2.0-19) ...
+#12 21.13 Setting up cpp (4:14.2.0-1) ...
+#12 21.14 Setting up gcc-14-aarch64-linux-gnu (14.2.0-19) ...
+#12 21.14 Setting up gcc-aarch64-linux-gnu (4:14.2.0-1) ...
+#12 21.15 Setting up g++-14-aarch64-linux-gnu (14.2.0-19) ...
+#12 21.15 Setting up gcc-14 (14.2.0-19) ...
+#12 21.15 Setting up g++-aarch64-linux-gnu (4:14.2.0-1) ...
+#12 21.15 Setting up g++-14 (14.2.0-19) ...
+#12 21.15 Setting up gcc (4:14.2.0-1) ...
+#12 21.16 Setting up g++ (4:14.2.0-1) ...
+#12 21.17 update-alternatives: using /usr/bin/g++ to provide /usr/bin/c++ (c++) in auto mode
+#12 21.17 Setting up build-essential (12.12) ...
+#12 21.17 Processing triggers for libc-bin (2.41-12+deb13u5) ...
+#12 DONE 21.2s
+
+#17 [builder  6/10] RUN --mount=type=cache,target=/pnpm-store     pnpm install --frozen-lockfile --store-dir /pnpm-store
+#17 0.779 native/system/packages/darwin-arm64      | [WARN] Unsupported platform: wanted: {"cpu":["arm64"],"os":["darwin"],"libc":["any"]} (current: {"os":"linux","cpu":"arm64","libc":"glibc"})
+#17 0.780 native/system/packages/darwin-x64        | [WARN] Unsupported platform: wanted: {"cpu":["x64"],"os":["darwin"],"libc":["any"]} (current: {"os":"linux","cpu":"arm64","libc":"glibc"})
+#17 0.780 native/system/packages/linux-x64         | [WARN] Unsupported platform: wanted: {"cpu":["x64"],"os":["linux"],"libc":["any"]} (current: {"os":"linux","cpu":"arm64","libc":"glibc"})
+#17 0.781 packages/experimental/cua-macos          | [WARN] Unsupported platform: wanted: {"cpu":["any"],"os":["darwin"],"libc":["any"]} (current: {"os":"linux","cpu":"arm64","libc":"glibc"})
+#17 0.968 Scope: all 422 workspace projects
+#17 0.990 [WARN] There are cyclic workspace dependencies: /src/apps/cli, /src/packages/sdk/client; /src/apps/web, /src/packages/test-support/client-runtime, /src/packages/bundle/web-app; /src/packages/api/gateway, /src/packages/api/remote-access; /src/packages/api/remotes, /src/packages/client/ui-trajectory, /src/packages/client/ui-chat, /src/packages/client/ui-sidebar-documentpreview, /src/packages/client/ui-sidebar-files; /src/packages/boot/app-boot, /src/packages/core/system-prompt, /src/packages/session/session-projection, /src/packages/test-support/loader-smoke, /src/packages/core/tools, /src/packages/test-support/agent-loop-testkit, /src/packages/core/agent-loop, /src/packages/llm/llm-deepseek-api-key, /src/packages/llm/llm-deepseek, /src/packages/llm/plugin-package-inventory-deepseek, /src/packages/preset/agent-preset-registry; /src/packages/client/connection, /src/packages/host/authentication-token, /src/packages/host/frontend-static; /src/packages/client/ui-conversation, /src/packages/client/ui-workspace; /src/packages/client/ui-creation-recommendations, /src/packages/extensions/creation-recommendations; /src/packages/client/ui-plugin-recommendations, /src/packages/extensions/plugin-recommendations; /src/packages/compaction/compaction-basic, /src/packages/compaction/compaction-image-offload; /src/packages/core/agent-default-model, /src/packages/settings/settings; /src/packages/experimental/forge-github, /src/packages/experimental/forge-session; /src/packages/sandbox/sandbox-local, /src/packages/sandbox/sandbox-windows-acl; /src/packages/ssh/fs-ssh, /src/packages/ssh/ssh; /src/packages/subagent/subagent-spawn-in-process, /src/packages/subagent/tool-subagent; /src/vendor/cordis, /src/vendor/include
+#17 1.291 ? Verifying lockfile against supply-chain policies (1770 entries)...
+#17 1.631 Lockfile is up to date, resolution step is skipped
+#17 1.812 Progress: resolved 1, reused 0, downloaded 0, added 0
+#17 1.879 Packages: +1444
+#17 1.879 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+#17 2.819 Progress: resolved 1444, reused 0, downloaded 0, added 0
+#17 3.454 Update available! 11.28.5 → 12.23.0.
+#17 3.454 Changelog: https://pnpm.io/v/12.23.0
+#17 3.454 To update, run: curl -fsSL https://get.pnpm.io/install.sh | sh -
+#17 4.790 Progress: resolved 1444, reused 0, downloaded 1, added 0
+#17 5.596 Packages are copied from the content-addressable store to the virtual store.
+#17 5.596   Content-addressable store is at: /pnpm-store/v11
+#17 5.596   Virtual store is at:             node_modules/.pnpm
+#17 5.858 Progress: resolved 1444, reused 0, downloaded 66, added 4
+#17 6.868 Progress: resolved 1444, reused 0, downloaded 125, added 8
+#17 7.869 Progress: resolved 1444, reused 0, downloaded 183, added 10
+#17 8.737 ✓ Lockfile passes supply-chain policies (1770 entries in 7.4s)
+#17 8.870 Progress: resolved 1444, reused 0, downloaded 243, added 13
+#17 9.881 Progress: resolved 1444, reused 0, downloaded 471, added 28
+#17 10.90 Progress: resolved 1444, reused 0, downloaded 571, added 36
+#17 11.90 Progress: resolved 1444, reused 0, downloaded 670, added 41
+#17 12.90 Progress: resolved 1444, reused 0, downloaded 834, added 47
+#17 13.90 Progress: resolved 1444, reused 0, downloaded 848, added 47
+#17 14.90 Progress: resolved 1444, reused 0, downloaded 995, added 53
+#17 15.90 Progress: resolved 1444, reused 0, downloaded 1064, added 56
+#17 16.90 Progress: resolved 1444, reused 0, downloaded 1128, added 58
+#17 17.90 Progress: resolved 1444, reused 0, downloaded 1302, added 65
+#17 18.90 Progress: resolved 1444, reused 0, downloaded 1437, added 119
+#17 19.90 Progress: resolved 1444, reused 0, downloaded 1437, added 149
+#17 20.90 Progress: resolved 1444, reused 0, downloaded 1437, added 186
+#17 21.90 Progress: resolved 1444, reused 0, downloaded 1437, added 320
+#17 22.90 Progress: resolved 1444, reused 0, downloaded 1437, added 410
+#17 23.90 Progress: resolved 1444, reused 0, downloaded 1437, added 490
+#17 24.90 Progress: resolved 1444, reused 0, downloaded 1437, added 572
+#17 25.90 Progress: resolved 1444, reused 0, downloaded 1437, added 580
+#17 26.90 Progress: resolved 1444, reused 0, downloaded 1437, added 630
+#17 27.90 Progress: resolved 1444, reused 0, downloaded 1437, added 852
+#17 28.90 Progress: resolved 1444, reused 0, downloaded 1437, added 947
+#17 29.90 Progress: resolved 1444, reused 0, downloaded 1437, added 978
+#17 30.90 Progress: resolved 1444, reused 0, downloaded 1437, added 1257
+#17 31.64 Progress: resolved 1444, reused 0, downloaded 1437, added 1444, done
+#17 32.80 .../esbuild@0.28.2/node_modules/esbuild postinstall$ node install.js
+#17 32.80 .../node_modules/lefthook postinstall$ node postinstall.js
+#17 32.80 .../esbuild@0.28.1/node_modules/esbuild postinstall$ node install.js
+#17 32.88 .../esbuild@0.28.2/node_modules/esbuild postinstall: Done
+#17 32.89 .../.pnpm/koffi@3.1.1/node_modules/koffi install$ node ./cnoke.cjs -P . -D src/koffi --prebuild --release
+#17 32.91 .../esbuild@0.28.1/node_modules/esbuild postinstall: Done
+#17 32.96 .../node_modules/lefthook postinstall: sync hooks: ✔️(pre-push, pre-commit, pre-merge-commit)
+#17 32.96 .../node_modules/lefthook postinstall: Done
+#17 32.96 .../esbuild@0.25.12/node_modules/esbuild postinstall$ node install.js
+#17 32.98 .../.pnpm/koffi@3.1.1/node_modules/koffi install: Done
+#17 33.03 .../esbuild@0.25.12/node_modules/esbuild postinstall: Done
+#17 33.27 .../node_modules/node-pty install$ node scripts/prebuild.js || node-gyp rebuild
+#17 33.30 .../esbuild@0.21.5/node_modules/esbuild postinstall$ node install.js
+#17 33.32 .../node_modules/node-pty install: [32m> Checking prebuilds...[0m
+#17 33.32 .../node_modules/node-pty install: Done
+#17 33.32 .../node_modules/node-pty postinstall$ node scripts/post-install.js
+#17 33.37 .../esbuild@0.21.5/node_modules/esbuild postinstall: Done
+#17 33.38 .../node_modules/node-pty postinstall: [32m> Cleaning release folder...[0m
+#17 33.38 .../node_modules/node-pty postinstall: [32m> Moving conpty.dll...[0m
+#17 33.39 .../node_modules/node-pty postinstall:   SKIPPED (not Windows)
+#17 33.39 .../node_modules/node-pty postinstall: Done
+#17 35.07 
+#17 35.07 devDependencies:
+#17 35.07 + @deepseek-ai/dsh-action-cards 0.2.3-alpha.2 <- packages/interaction/action-cards
+#17 35.07 + @deepseek-ai/dsh-agent 0.2.3-alpha.2 <- packages/core/agent
+#17 35.07 + @deepseek-ai/dsh-browser-use 0.2.3-alpha.2 <- packages/browser-use/browser-use
+#17 35.07 + @deepseek-ai/dsh-computer-use 0.2.3-alpha.2 <- packages/computer-use/computer-use
+#17 35.07 + @deepseek-ai/dsh-cua 0.2.3-alpha.2 <- packages/experimental/cua
+#17 35.07 + @deepseek-ai/dsh-cua-bundle 0.2.3-alpha.2 <- packages/experimental/cua-bundle
+#17 35.07 + @deepseek-ai/dsh-cua-macos 0.2.3-alpha.2 <- packages/experimental/cua-macos
+#17 35.07 + @deepseek-ai/dsh-cua-windows 0.2.3-alpha.2 <- packages/experimental/cua-windows
+#17 35.07 + @deepseek-ai/dsh-dingtalk 0.2.3-alpha.2 <- packages/connector/dingtalk
+#17 35.07 + @deepseek-ai/dsh-experimental-browser-use-chrome-devtools-mcp 0.2.3-alpha.2 <- packages/experimental/browser-use-chrome-devtools-mcp
+#17 35.07 + @deepseek-ai/dsh-experimental-browser-use-playwright-mcp 0.2.3-alpha.2 <- packages/experimental/browser-use-playwright-mcp
+#17 35.07 + @deepseek-ai/dsh-experimental-browser-use-runtime 0.2.3-alpha.2 <- packages/experimental/browser-use-runtime
+#17 35.07 + @deepseek-ai/dsh-experimental-browser-use-stagehand-native 0.2.3-alpha.2 <- packages/experimental/browser-use-stagehand-native
+#17 35.07 + @deepseek-ai/dsh-experimental-claude-code-mods 0.2.3-alpha.2 <- packages/experimental/claude-code-mods
+#17 35.07 + @deepseek-ai/dsh-experimental-computer-use-cua-driver-mcp 0.2.3-alpha.2 <- packages/experimental/computer-use-cua-driver-mcp
+#17 35.07 + @deepseek-ai/dsh-experimental-computer-use-cua-driver-native 0.2.3-alpha.2 <- packages/experimental/computer-use-cua-driver-native
+#17 35.07 + @deepseek-ai/dsh-experimental-forge 0.2.3-alpha.2 <- packages/experimental/forge
+#17 35.07 + @deepseek-ai/dsh-experimental-forge-github 0.2.3-alpha.2 <- packages/experimental/forge-github
+#17 35.07 + @deepseek-ai/dsh-experimental-forge-session 0.2.3-alpha.2 <- packages/experimental/forge-session
+#17 35.07 + @deepseek-ai/dsh-experimental-subagent-oar 0.2.3-alpha.2 <- packages/experimental/subagent-oar
+#17 35.07 + @deepseek-ai/dsh-experimental-tool-subagent-oar 0.2.3-alpha.2 <- packages/experimental/tool-subagent-oar
+#17 35.07 + @deepseek-ai/dsh-experimental-tool-worktree 0.2.3-alpha.2 <- packages/experimental/tool-worktree
+#17 35.07 + @deepseek-ai/dsh-experimental-worktree 0.2.3-alpha.2 <- packages/experimental/worktree
+#17 35.07 + @deepseek-ai/dsh-feishu 0.2.3-alpha.2 <- packages/connector/feishu
+#17 35.07 + @deepseek-ai/dsh-forge-gitlab 0.2.3-alpha.2 <- packages/experimental/forge-gitlab
+#17 35.07 + @deepseek-ai/dsh-hooks-claude-code 0.2.3-alpha.2 <- packages/experimental/hooks-claude-code
+#17 35.07 + @deepseek-ai/dsh-hooks-codex 0.2.3-alpha.2 <- packages/experimental/hooks-codex
+#17 35.07 + @deepseek-ai/dsh-linear 0.2.3-alpha.2 <- packages/connector/linear
+#17 35.07 + @deepseek-ai/dsh-llm 0.2.3-alpha.2 <- packages/llm/llm
+#17 35.07 + @deepseek-ai/dsh-llm-replay 0.2.3-alpha.2 <- packages/test-support/llm-replay
+#17 35.07 + @deepseek-ai/dsh-mcp-client 0.2.3-alpha.2 <- packages/mcp/mcp-client
+#17 35.07 + @deepseek-ai/dsh-mcp-manager 0.2.3-alpha.2 <- packages/mcp/mcp-manager
+#17 35.07 + @deepseek-ai/dsh-notion 0.2.3-alpha.2 <- packages/connector/notion
+#17 35.07 + @deepseek-ai/dsh-skill-office 0.2.3-alpha.2 <- packages/skill/skill-office
+#17 35.07 + @deepseek-ai/dsh-subagent-dsh-sdk 0.2.3-alpha.2 <- packages/subagent/subagent-dsh-sdk
+#17 35.07 + @deepseek-ai/dsh-tencent-docs 0.2.3-alpha.2 <- packages/connector/tencent-docs
+#17 35.07 + @deepseek-ai/dsh-tencent-meeting 0.2.3-alpha.2 <- packages/connector/tencent-meeting
+#17 35.07 + @deepseek-ai/dsh-terminal-panel 0.2.3-alpha.2 <- packages/experimental/terminal-panel
+#17 35.07 + @deepseek-ai/dsh-timeline 0.2.3-alpha.2 <- packages/experimental/timeline
+#17 35.07 + @deepseek-ai/dsh-tool-executor-native 0.2.3-alpha.2 <- packages/core/tool-executor-native
+#17 35.07 + @deepseek-ai/dsh-tool-executor-ptc 0.2.3-alpha.2 <- packages/core/tool-executor-ptc
+#17 35.07 + @deepseek-ai/dsh-tool-ralph 0.2.3-alpha.2 <- packages/experimental/tool-ralph
+#17 35.07 + @deepseek-ai/dsh-tool-session-list 0.2.3-alpha.2 <- packages/session-query/tool-session-list
+#17 35.07 + @deepseek-ai/dsh-tool-session-query 0.2.3-alpha.2 <- packages/experimental/tool-session-query
+#17 35.07 + @deepseek-ai/dsh-tool-terminal 0.2.3-alpha.2 <- packages/experimental/tool-terminal
+#17 35.07 + @deepseek-ai/dsh-tool-workspace-dependencies 0.2.3-alpha.2 <- packages/skill/tool-workspace-dependencies
+#17 35.07 + @deepseek-ai/dsh-web-fetch-http 0.2.3-alpha.2 <- packages/web/web-fetch-http
+#17 35.07 + @deepseek-ai/dsh-wecom 0.2.3-alpha.2 <- packages/connector/wecom
+#17 35.07 + @deepseek-ai/dsh-working-directory 0.2.3-alpha.2 <- packages/session/working-directory
+#17 35.07 + @stylistic/eslint-plugin 5.10.0
+#17 35.07 + @testing-library/dom 10.4.2
+#17 35.07 + @testing-library/react 16.3.3
+#17 35.07 + @types/js-yaml 4.0.9
+#17 35.07 + @types/jsdom 28.0.3
+#17 35.07 + @types/mdast 4.0.4
+#17 35.07 + @types/node 22.20.1
+#17 35.07 + @types/papaparse 5.5.2
+#17 35.07 + @types/react 18.3.31
+#17 35.07 + @types/react-dom 18.3.7
+#17 35.07 + @types/semver 7.8.0
+#17 35.07 + @types/spdx-expression-parse 4.0.0
+#17 35.07 + @vitest/coverage-v8 4.1.11
+#17 35.07 + @yao-pkg/pkg 6.21.0
+#17 35.07 + @yarnpkg/cli-dist 4.18.0
+#17 35.07 + diff 9.0.0
+#17 35.07 + eslint-plugin-sonarjs 4.2.0
+#17 35.07 + execa 10.0.1
+#17 35.07 + extract-zip 2.0.1
+#17 35.07 + fast-check 4.9.0
+#17 35.07 + fflate 0.8.3
+#17 35.07 + istanbul-lib-report 3.0.1
+#17 35.07 + js-yaml 4.3.2
+#17 35.07 + jscpd 5.1.2
+#17 35.07 + jsdom 29.1.1
+#17 35.07 + lefthook 2.1.12
+#17 35.07 + lightningcss 1.33.0
+#17 35.07 + mdast-util-from-markdown 2.1.0
+#17 35.07 + mdast-util-gfm 3.1.0
+#17 35.07 + mermaid 11.17.2
+#17 35.07 + micromark-extension-gfm 3.0.0
+#17 35.07 + oxlint 1.81.0
+#17 35.07 + oxlint-tsgolint 7.0.2001
+#17 35.07 + papaparse 5.5.3
+#17 35.07 + pnpm 11.28.5
+#17 35.07 + publint 0.3.24
+#17 35.07 + semver 7.8.5
+#17 35.07 + smol-toml 1.9.0
+#17 35.07 + spdx-expression-parse 5.0.0
+#17 35.07 + tar 7.5.22
+#17 35.07 + tsdown 0.22.2
+#17 35.07 + tsx 4.23.13
+#17 35.07 + typescript 6.0.3
+#17 35.07 + vite 8.2.2
+#17 35.07 + vite-tsconfig-paths 6.1.1
+#17 35.07 + vitest 4.1.11
+#17 35.07 + zod 4.6.6
+#17 35.07 
+#17 35.44 packages/subprocess/subprocess-local postinstall$ node scripts/ensure-spawn-helper.mjs
+#17 35.52 packages/subprocess/subprocess-local postinstall: Done
+#17 36.60 . postinstall$ node scripts/install-lefthook.mjs
+#17 36.72 . postinstall: sync hooks: ✔️(pre-commit, pre-merge-commit, pre-push)
+#17 36.73 . postinstall: Done
+#17 36.76 Done in 36.6s using pnpm v11.28.5
+#17 DONE 40.2s
+
+#18 [builder  7/10] RUN pnpm run build
+#18 1.146 $ tsx scripts/build.ts
+#18 3.343 run-gates: build running 10 gate(s) with 4 worker(s) from 4 local default worker(s) of 4 CPU(s).
+#18 3.351 run-gates: start native addon
+#18 3.356 run-gates: start Host Typert
+#18 4.175 run-gates: PASS native addon (0.83s)
+#18 13.24 run-gates: PASS Host Typert (9.89s)
+#18 13.24 run-gates: start host compiler
+#18 90.98 run-gates: PASS host compiler (77.75s)
+#18 90.99 run-gates: start Host bundle
+#18 90.99 run-gates: start host aggregate check
+#18 98.88 run-gates: PASS Host bundle (7.90s)
+#18 98.88 run-gates: start Desktop bundle
+#18 101.0 run-gates: PASS Desktop bundle (2.12s)
+#18 101.0 run-gates: start client compiler
+#18 171.5 run-gates: PASS client compiler (70.52s)
+#18 171.5 run-gates: start Client bundle
+#18 171.5 run-gates: start client aggregate check
+#18 182.7 run-gates: PASS Client bundle (11.18s)
+#18 182.7 run-gates: start Web build
+#18 192.4 run-gates: PASS Web build (9.66s)
+#18 195.0 run-gates: PASS host aggregate check (104.04s)
+#18 243.4 run-gates: PASS client aggregate check (71.84s)
+#18 243.4 
+#18 243.4 run-gates: 10 passed, 0 failed, 0 skipped in 240.02s.
+#18 243.5 build: recorded 383 client artifact(s) with 2 public value(s)
+#18 DONE 243.7s
+
+#19 [builder  8/10] RUN set -eux;     CI=true pnpm --filter @deepseek-ai/dsh --prod deploy /out       --config.allow-unused-patches=true       --config.pnpmfile=scripts/python-runtime-deploy.pnpmfile.mjs       --config.package-import-method=copy       --config.confirm-modules-purge=false
+#19 0.128 + CI=true pnpm --filter @deepseek-ai/dsh --prod deploy /out --config.allow-unused-patches=true --config.pnpmfile=scripts/python-runtime-deploy.pnpmfile.mjs --config.package-import-method=copy --config.confirm-modules-purge=false
+#19 0.697 native/system/packages/darwin-arm64      | [WARN] Unsupported platform: wanted: {"cpu":["arm64"],"os":["darwin"],"libc":["any"]} (current: {"os":"linux","cpu":"arm64","libc":"glibc"})
+#19 0.697 native/system/packages/darwin-x64        | [WARN] Unsupported platform: wanted: {"cpu":["x64"],"os":["darwin"],"libc":["any"]} (current: {"os":"linux","cpu":"arm64","libc":"glibc"})
+#19 0.698 native/system/packages/linux-x64         | [WARN] Unsupported platform: wanted: {"cpu":["x64"],"os":["linux"],"libc":["any"]} (current: {"os":"linux","cpu":"arm64","libc":"glibc"})
+#19 0.700 packages/experimental/cua-macos          | [WARN] Unsupported platform: wanted: {"cpu":["any"],"os":["darwin"],"libc":["any"]} (current: {"os":"linux","cpu":"arm64","libc":"glibc"})
+#19 1.283 ? Verifying lockfile at ../out/pnpm-lock.yaml against supply-chain policies (390 entries)...
+#19 1.520 ../out                                   | Progress: resolved 1, reused 0, downloaded 0, added 0
+#19 1.561 ../out                                   | +648 ++++++++++++++++++++++++++++++++
+#19 1.878 Packages are copied from the content-addressable store to the virtual store.
+#19 1.878   Content-addressable store is at: /root/.local/share/pnpm/store/v11
+#19 1.878   Virtual store is at:             ../out/node_modules/.pnpm
+#19 2.546 ../out                                   | Progress: resolved 648, reused 0, downloaded 3, added 3
+#19 3.195 ✓ Lockfile at ../out/pnpm-lock.yaml passes supply-chain policies (390 entries in 1.9s)
+#19 3.557 ../out                                   | Progress: resolved 648, reused 64, downloaded 3, added 32
+#19 4.566 ../out                                   | Progress: resolved 648, reused 128, downloaded 3, added 111
+#19 5.639 ../out                                   | Progress: resolved 648, reused 128, downloaded 3, added 131
+#19 6.656 ../out                                   | Progress: resolved 648, reused 192, downloaded 3, added 167
+#19 7.738 ../out                                   | Progress: resolved 648, reused 192, downloaded 3, added 194
+#19 8.770 ../out                                   | Progress: resolved 648, reused 256, downloaded 3, added 248
+#19 9.775 ../out                                   | Progress: resolved 648, reused 256, downloaded 3, added 259
+#19 10.78 ../out                                   | Progress: resolved 648, reused 321, downloaded 102, added 277
+#19 11.78 ../out                                   | Progress: resolved 648, reused 321, downloaded 261, added 285
+#19 12.78 ../out                                   | Progress: resolved 648, reused 325, downloaded 323, added 364
+#19 13.78 ../out                                   | Progress: resolved 648, reused 325, downloaded 323, added 431
+#19 14.78 ../out                                   | Progress: resolved 648, reused 325, downloaded 323, added 533
+#19 15.78 ../out                                   | Progress: resolved 648, reused 325, downloaded 323, added 626
+#19 15.89 ../out                                   | Progress: resolved 648, reused 325, downloaded 323, added 648, done
+#19 16.02 .../.pnpm/koffi@3.1.1/node_modules/koffi install$ node ./cnoke.cjs -P . -D src/koffi --prebuild --release
+#19 16.02 .../node_modules/node-pty install$ node scripts/prebuild.js || node-gyp rebuild
+#19 16.10 .../node_modules/node-pty install: [32m> Checking prebuilds...[0m
+#19 16.11 .../node_modules/node-pty install: Done
+#19 16.11 .../node_modules/node-pty postinstall$ node scripts/post-install.js
+#19 16.14 .../.pnpm/koffi@3.1.1/node_modules/koffi install: Done
+#19 16.17 .../node_modules/node-pty postinstall: [32m> Cleaning release folder...[0m
+#19 16.17 .../node_modules/node-pty postinstall: [32m> Moving conpty.dll...[0m
+#19 16.17 .../node_modules/node-pty postinstall:   SKIPPED (not Windows)
+#19 16.17 .../node_modules/node-pty postinstall: Done
+#19 16.21 .../@deepseek-ai/dsh-subprocess-local postinstall$ node scripts/ensure-spawn-helper.mjs
+#19 16.25 .../@deepseek-ai/dsh-subprocess-local postinstall: Done
+#19 DONE 18.4s
+
+#20 [builder  9/10] RUN set -eux; ls -l /out; test -f /out/lib/bin.js
+#20 0.356 + ls -l /out
+#20 0.359 total 440
+#20 0.359 -rw-r--r-- 1 root root    849 Nov 30 04:46 README.i18n.yaml
+#20 0.359 -rw-r--r-- 1 root root   8549 Nov 30 04:46 README.md
+#20 0.359 -rw-r--r-- 1 root root   8382 Nov 30 04:46 README.zh.md
+#20 0.359 drwxr-xr-x 3 root root   4096 Nov 30 04:46 lib
+#20 0.359 drwxr-xr-x 5 root root   4096 Nov 30 04:46 node_modules
+#20 0.359 -rw-r--r-- 1 root root  11722 Nov 30 04:46 package.json
+#20 0.359 -rw-r--r-- 1 root root 391783 Nov 30 04:46 pnpm-lock.yaml
+#20 0.359 -rw-r--r-- 1 root root   1528 Nov 30 04:46 pnpm-workspace.yaml
+#20 0.359 drwxr-xr-x 2 root root   4096 Nov 30 04:46 src
+#20 0.359 + test -f /out/lib/bin.js
+#20 DONE 0.4s
+
+#21 [builder 10/10] RUN set -eux; node /out/lib/bin.js --version
+#21 0.044 + node /out/lib/bin.js --version
+#21 0.089 node:internal/modules/package_json_reader:331
+#21 0.089   throw new ERR_MODULE_NOT_FOUND(packageName, fileURLToPath(base), null);
+#21 0.089         ^
+#21 0.089 
+#21 0.089 Error [ERR_MODULE_NOT_FOUND]: Cannot find package '@deepseek-ai/cordis-plugin-group' imported from /out/node_modules/.pnpm/@deepseek-ai+dsh-app-boot@file++++src+packages+boot+app-boot/node_modules/@deepseek-ai/dsh-app-boot/lib/index.js
+#21 0.089     at Object.getPackageJSONURL (node:internal/modules/package_json_reader:331:9)
+#21 0.089     at packageResolve (node:internal/modules/esm/resolve:784:25)
+#21 0.089     at moduleResolve (node:internal/modules/esm/resolve:873:18)
+#21 0.089     at defaultResolve (node:internal/modules/esm/resolve:1006:11)
+#21 0.089     at #cachedDefaultResolve (node:internal/modules/esm/loader:705:20)
+#21 0.089     at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:725:38)
+#21 0.089     at ModuleLoader.resolveSync (node:internal/modules/esm/loader:763:56)
+#21 0.089     at #resolve (node:internal/modules/esm/loader:687:17)
+#21 0.089     at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:607:35)
+#21 0.089     at ModuleJob.syncLink (node:internal/modules/esm/module_job:276:33) {
+#21 0.089   code: 'ERR_MODULE_NOT_FOUND'
+#21 0.089 }
+#21 0.089 
+#21 0.089 Node.js v24.22.3
+#21 ERROR: process "/bin/sh -c set -eux; node /out/lib/bin.js --version" did not complete successfully: exit code: 1
+------
+ > [builder 10/10] RUN set -eux; node /out/lib/bin.js --version:
+0.089     at #cachedDefaultResolve (node:internal/modules/esm/loader:705:20)
+0.089     at #resolveAndMaybeBlockOnLoaderThread (node:internal/modules/esm/loader:725:38)
+0.089     at ModuleLoader.resolveSync (node:internal/modules/esm/loader:763:56)
+0.089     at #resolve (node:internal/modules/esm/loader:687:17)
+0.089     at ModuleLoader.getOrCreateModuleJob (node:internal/modules/esm/loader:607:35)
+0.089     at ModuleJob.syncLink (node:internal/modules/esm/module_job:276:33) {
+0.089   code: 'ERR_MODULE_NOT_FOUND'
+0.089 }
+0.089 
+0.089 Node.js v24.22.3
+------
+ERROR: failed to build: failed to solve: process "/bin/sh -c set -eux; node /out/lib/bin.js --version" did not complete successfully: exit code: 1
