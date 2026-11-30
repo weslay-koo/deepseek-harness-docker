@@ -125,6 +125,9 @@ jobs:
             echo "::error title=buildx ${{ matrix.variant }} ${{ matrix.arch }} failed::${msg:-see job log}"
             exit "$status"
           fi
+          pushsum=$( { grep -E 'exporting|pushing|naming to|writing image' "$log" || true; } | tail -n 8 | tr '\n' ' ' | cut -c1-1500)
+          digest=$(docker buildx imagetools inspect "$TAG" --format '{{json .Manifest.Digest}}' 2>&1 | tr -d '"' | head -c 120)
+          echo "::notice title=pushed ${{ matrix.variant }} ${{ matrix.arch }}::${TAG} digest=${digest} | ${pushsum}"
 
       - name: Smoke runtime (native ${{ matrix.arch }})
         if: matrix.variant == 'runtime'
@@ -191,7 +194,10 @@ jobs:
                 if docker buildx imagetools inspect "$ref" >/dev/null 2>&1; then break; fi
                 sleep 5
               done
-              docker buildx imagetools inspect "$ref" >/dev/null || { echo "::error title=merge::${ref} not visible on GHCR after 3 min"; exit 1; }
+              if ! err=$(docker buildx imagetools inspect "$ref" 2>&1 >/dev/null); then
+                echo "::error title=merge::${ref} not visible on GHCR after 3 min: $(echo "$err" | tr '\n' ' ' | cut -c1-800)"
+                exit 1
+              fi
               echo "visible: ${ref}"
             done
           done
