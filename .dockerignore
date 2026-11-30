@@ -23,3 +23,12 @@
 
 !plugins/dsh-alertmanager/
 !plugins/dsh-alertmanager/**
+
+# 源码构建镜像(source-image/Dockerfile,以仓库根为上下文)
+!source-image/
+!source-image/**
+source-image/ci
+source-image/compose.yaml
+source-image/README.md
+!plugins/dsh-plugin-bundle/
+!plugins/dsh-plugin-bundle/**

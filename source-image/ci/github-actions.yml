@@ -1,10 +1,12 @@
 # 可移植模板:本文件与仓库根的 .github/workflows/build-dsh-source-image.yml 内容相同。
-# 复制到其他仓库时,放到 .github/workflows/ 下,并保证 source-image/ 在仓库根。
+# 复制到其他仓库时,放到 .github/workflows/ 下,并保证 source-image/ 与 plugins/dsh-plugin-bundle/ 在仓库根。
 # 原生 arm64/amd64 runner,不需要 qemu;公开仓库免费且不限分钟。
 
 name: Build DSH source image
 
-# 从上游源码(按 commit 固定)构建无桌面 DSH 镜像。变体 × 架构共 4 个 job,各自在原生 runner 上
+# 从上游源码(按 commit 固定)构建无桌面 DSH 镜像。构建上下文是仓库根目录:预设插件在 plugins/dsh-plugin-bundle/,
+# 任何人克隆仓库后执行 `docker build -f source-image/Dockerfile .` 即可得到预装预设插件的镜像(默认目标 bundle)。
+# 变体 × 架构共 4 个 job,各自在原生 runner 上
 # 独立构建、推送并做 smoke,最后合并为多架构 tag:
 #   runtime  纯净运行时                        dsh-source:<version>-<arch>
 #   bundle   预装 dsh-plugin-bundle(默认目标)  dsh-source:<version>-bundle-<arch>
@@ -125,7 +127,7 @@ jobs:
             --build-arg "DSH_REF=${{ needs.plan.outputs.ref }}" --build-arg "DSH_VERSION=${VERSION}" \
             --cache-from "type=gha,scope=${ARCH}-${{ matrix.variant }}" \
             --cache-to "type=gha,mode=max,scope=${ARCH}-${{ matrix.variant }}" \
-            ./source-image 2>&1 | tee "$log" \
+            -f source-image/Dockerfile . 2>&1 | tee "$log" \
             && docker push "$TAG" 2>&1 | tee -a "$log"; then
             status=0
           else

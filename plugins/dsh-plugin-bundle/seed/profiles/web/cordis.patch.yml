@@ -1,0 +1,56 @@
+# 用户层补丁（镜像内置版）。
+# 只保留与运行环境无关的设置：模型 provider、MCP、任何主机绝对路径都不进镜像。
+# 运行期请通过「设置 → 模型」或挂载自己的 cordis.patch.yml 配置 provider。
+- id: ui-settings-general
+  name: "@deepseek-ai/dsh-client-ui-settings-general"
+  config:
+    welcomeNoticeVersion: 2026-09-28.1
+- id: ui-theme
+  name: "@deepseek-ai/dsh-client-ui-theme"
+  config:
+    preference: dark
+- id: locale
+  name: "@deepseek-ai/dsh-client-locale"
+  config:
+    preference: zh
+- id: session-log-deepseek
+  name: "@deepseek-ai/dsh-session-log-deepseek"
+  config:
+    enabled: false
+- id: dsh-vision-proxy
+  disabled: true
+- id: paper-reading
+  config:
+    uiFontSize: 16px
+    hiddenSessionPrefixes:
+      - 'mnemon-'
+
+# MCP 定义（按环境变量启用）。后端是宿主机上的专有工具（Vivado、Ghidra 等），不进镜像；
+# 运行时把工具目录按原路径挂进容器并设置对应变量，这一行才会启用。未设置时禁用；
+# failOnStartupError: false 保证后端缺失也不会拖垮 DSH 启动。
+- insert:
+    - id: mcp-vivado
+      name: "@deepseek-ai/dsh-mcp-client"
+      disabled: !!js "process.env.DSH_MCP_VIVADO_COMMAND === undefined"
+      config:
+        serverName: vivado
+        transport: stdio
+        command: !!js "process.env.DSH_MCP_VIVADO_COMMAND ?? ''"
+        args: !!js "(process.env.DSH_MCP_VIVADO_ARGS ?? '-m vivado_mcp').split(' ').filter(Boolean)"
+        env: !!js "({ VIVADO_PATH: process.env.VIVADO_PATH ?? '', VIVADO_MCP_LOG_DIR: process.env.DSH_MCP_VIVADO_LOG_DIR ?? '/tmp/vivado-mcp-logs' })"
+        startupTimeoutMs: 180000
+        toolCallTimeoutMs: 1800000
+        failOnStartupError: false
+    - id: mcp-rea
+      name: "@deepseek-ai/dsh-mcp-client"
+      disabled: !!js "process.env.DSH_MCP_REA_COMMAND === undefined"
+      config:
+        serverName: rea
+        transport: stdio
+        command: !!js "process.env.DSH_MCP_REA_COMMAND ?? ''"
+        args: !!js "(process.env.DSH_MCP_REA_ARGS ?? '').split(' ').filter(Boolean)"
+        env: !!js "({ GHIDRA_INSTALL_DIR: process.env.GHIDRA_INSTALL_DIR ?? '', JAVA_HOME: process.env.JAVA_HOME ?? '' })"
+        startupTimeoutMs: 180000
+        toolCallTimeoutMs: 600000
+        toolLoading: on-demand
+        failOnStartupError: false

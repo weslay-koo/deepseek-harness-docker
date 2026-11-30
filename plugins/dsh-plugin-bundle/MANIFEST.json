@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "name": "dsh-plugin-bundle",
-  "version": "2026-11-30.1",
+  "version": "2026-12-01.1",
   "description": "DSH 插件 + Skill + 安装命令打包，供其他程序构建 Docker 镜像时非交互安装。",
   "dsh": {
     "runtime": ">=0.2.3",
@@ -131,5 +131,38 @@
     "localPlugins": "allowed",
     "confirmedAt": "2026-11-30",
     "note": "dsh-paper-reading 与 dsh-todo-panel 可随镜像公开分发"
+  },
+  "mcp": {
+    "transport": "stdio",
+    "note": "定义随镜像预置，按环境变量启用；后端（Vivado、Ghidra/JDK 等）是宿主机专有工具，运行时按原路径挂载。未设置变量时禁用。",
+    "servers": [
+      {
+        "id": "mcp-vivado",
+        "serverName": "vivado",
+        "enableWhen": "DSH_MCP_VIVADO_COMMAND is set",
+        "env": [
+          "DSH_MCP_VIVADO_COMMAND",
+          "DSH_MCP_VIVADO_ARGS (default '-m vivado_mcp')",
+          "VIVADO_PATH",
+          "DSH_MCP_VIVADO_LOG_DIR"
+        ]
+      },
+      {
+        "id": "mcp-rea",
+        "serverName": "rea",
+        "enableWhen": "DSH_MCP_REA_COMMAND is set",
+        "env": [
+          "DSH_MCP_REA_COMMAND",
+          "DSH_MCP_REA_ARGS (default: script path + 'mcp')",
+          "GHIDRA_INSTALL_DIR",
+          "JAVA_HOME"
+        ]
+      }
+    ]
+  },
+  "layout": {
+    "location": "plugins/dsh-plugin-bundle",
+    "buildContext": "repository root",
+    "dockerfile": "source-image/Dockerfile"
   }
 }

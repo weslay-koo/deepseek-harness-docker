@@ -7,9 +7,18 @@
 | 变体 | Dockerfile 目标 | 内容 |
 | --- | --- | --- |
 | runtime | `--target runtime` | 纯净运行时（默认 profile） |
-| **bundle（默认）** | `--target bundle` 或不指定 | 运行时 + `dsh-plugin-bundle`：11 个 npm 插件、2 个本地插件、1 个 Skill，首次启动自动播种到 `DSH_HOME` |
+| **bundle（默认）** | `--target bundle` 或不指定 | 运行时 + 仓库根 `plugins/dsh-plugin-bundle/` 的预设：11 个 npm 插件、2 个本地插件、1 个 Skill、2 个按环境变量启用的 MCP 定义，首次启动自动播种到 `DSH_HOME` |
 
-当前基线：`dsh-v0.2.3-alpha.3`（`841f76d3c51966375ebed9b25512ebce4ac02079`），`pnpm@11.28.5`，Node `24.22.3`，方案包 `dsh-plugin-bundle 2026-11-30.1`。
+当前基线：`dsh-v0.2.3-alpha.3`（`841f76d3c51966375ebed9b25512ebce4ac02079`），`pnpm@11.28.5`，Node `24.22.3`，方案包 `dsh-plugin-bundle 2026-12-01.1`。
+
+**构建上下文是仓库根目录**（预设插件放在 `plugins/` 下，与上游的 `plugins/dsh-browser-desktop` 并列）。在仓库根执行：
+
+```bash
+docker build -f source-image/Dockerfile -t dsh-source:0.2.3-alpha.3 .            # bundle（默认）
+docker build -f source-image/Dockerfile --target runtime -t dsh-source:runtime . # 纯净运行时
+```
+
+克隆即得：任何人拉取仓库后，不需要任何额外文件就能构建出带预设插件的镜像。
 
 ## 流水线
 
@@ -34,14 +43,14 @@ ghcr.io/<owner>/<repo>/dsh-source:<version>-bundle     # bundle 多架构清单
 
 ## bundle 变体：首次启动播种
 
-镜像把装好依赖的 profile 放在 `/opt/dsh-plugins/`（`profiles/web`、`packages`、`skills`、`BUILD_INFO.json`）。入口脚本 `/usr/local/bin/dsh-seeding-entrypoint` 的规则：
+镜像把装好依赖的 profile 放在 `/opt/dsh-plugins/`（`profiles/web`、`packages`、`skills`、`BUILD_INFO.json`）。预设源在 `plugins/dsh-plugin-bundle/`（`install.sh`、`MANIFEST.json`、`seed/`、`scripts/scan-secrets.sh`）。入口脚本 `/usr/local/bin/dsh-seeding-entrypoint` 的规则：
 
 - `$DSH_HOME/profiles/web/package.json` **不存在**（新数据卷）→ 复制 `profiles`、`packages`、`skills` 与 `BUILD_INFO.json` 到 `$DSH_HOME`，再启动 DSH。
 - 已存在 → 什么都不动，用户的模型配置、会话、自己装的插件都保留。
 
 要让已有数据卷重新播种：停容器，删除或改名 `$DSH_HOME/profiles`、`$DSH_HOME/packages`、`$DSH_HOME/skills`，再启动。`.credentials.yaml`、`sessions/`、`storages/` 不受影响。
 
-方案包内容（`plugin-bundle/MANIFEST.json`）：`dsh-better-sidebar`、`@huanlin/dsh-plugin-better-sidebar-plugin-office`、`dsh-browser`、`dsh-context`、`dsh-mnemon`、`@liustack/modsearch`、`@nanmicoder/dsh-agent-teams`、`dsh-vision-proxy`（默认禁用）、`dsh-mcp-status`、`@hyzyn/dsh-codegraph`、`@civilization/dsh-drawio`、`dsh-todo-panel`（本地 tar）、`dsh-paper-reading`（本地 tar）、Skill `tech-doc-style-chinese`。模型 provider 与 MCP 不在镜像里，首次启动后在「设置 → 模型」配置。
+方案包内容（`plugin-bundle/MANIFEST.json`）：`dsh-better-sidebar`、`@huanlin/dsh-plugin-better-sidebar-plugin-office`、`dsh-browser`、`dsh-context`、`dsh-mnemon`、`@liustack/modsearch`、`@nanmicoder/dsh-agent-teams`、`dsh-vision-proxy`（默认禁用）、`dsh-mcp-status`、`@hyzyn/dsh-codegraph`、`@civilization/dsh-drawio`、`dsh-todo-panel`（本地 tar）、`dsh-paper-reading`（本地 tar）、Skill `tech-doc-style-chinese`。模型 provider 不在镜像里，首次启动后在「设置 → 模型」配置。MCP 的**定义**已预置但默认禁用（`mcp-vivado`、`mcp-rea`）：后端是宿主机专有工具，运行时把工具目录按原路径挂进容器并设置 `DSH_MCP_VIVADO_COMMAND` / `DSH_MCP_REA_COMMAND` 等变量即启用，详见 `plugins/dsh-plugin-bundle/README.md`。
 
 ### 两处随镜像一起修正的问题
 

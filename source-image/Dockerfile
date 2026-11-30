@@ -2,9 +2,10 @@
 #
 # 从官方源码构建 DSH 运行时镜像,不含 Chromium/Xvfb/noVNC,适用于无桌面的服务器与 ARM64 设备。
 #
-# 构建示例:
-#   docker build -t dsh-source:0.2.3-alpha.3 .
-#   docker buildx build --platform linux/arm64 -t dsh-source:0.2.3-alpha.3-arm64 --load .
+# 构建上下文是仓库根目录(预设插件在 plugins/dsh-plugin-bundle/),在仓库根执行:
+#   docker build -f source-image/Dockerfile -t dsh-source:0.2.3-alpha.3 .
+#   docker buildx build -f source-image/Dockerfile --platform linux/arm64 -t dsh-source:0.2.3-alpha.3-arm64 --load .
+#   默认目标是 bundle(预装预设插件);纯净运行时用 --target runtime。
 #
 # 源码固定在 commit(标签可移动,commit 不可变);两个基础镜像按 digest 固定。
 
@@ -104,9 +105,9 @@ RUN corepack enable \
     && chmod -R a+rwX /opt/corepack
 
 COPY --from=builder /src /opt/dsh
-COPY dsh-web-relay.cjs /opt/dsh-web-relay.cjs
-COPY web.cordis.patch.yml /opt/dsh-web.cordis.patch.yml
-COPY entrypoint.sh /usr/local/bin/dsh-entrypoint
+COPY source-image/dsh-web-relay.cjs /opt/dsh-web-relay.cjs
+COPY source-image/web.cordis.patch.yml /opt/dsh-web.cordis.patch.yml
+COPY source-image/entrypoint.sh /usr/local/bin/dsh-entrypoint
 
 RUN chmod 0755 /usr/local/bin/dsh-entrypoint \
     && chmod 0644 /opt/dsh-web-relay.cjs /opt/dsh-web.cordis.patch.yml \
@@ -138,17 +139,17 @@ ENTRYPOINT ["/usr/bin/tini", "--", "/usr/local/bin/dsh-entrypoint"]
 CMD ["web", "--patch", "/opt/dsh-web.cordis.patch.yml", "--no-open"]
 
 # ---------------------------------------------------------------------------
-# bundle 变体(默认目标):在运行时镜像之上预装 dsh-plugin-bundle
-# (11 个 npm 插件、2 个本地 tar 插件、1 个 Skill)。首次启动时由
+# bundle 变体(默认目标):在运行时镜像之上预装仓库 plugins/dsh-plugin-bundle/ 里的预设
+# (11 个 npm 插件、2 个本地 tar 插件、1 个 Skill、2 个按环境变量启用的 MCP 定义)。首次启动时由
 # /usr/local/bin/dsh-seeding-entrypoint 把 /opt/dsh-plugins 播种到 DSH_HOME;
 # 已有 profile 则不动,用户自己的模型配置与会话不会被覆盖。
 # 只需要纯净运行时时用 --target runtime。
 FROM runtime AS bundle
 
 USER root
-ARG PLUGIN_BUNDLE_VERSION=2026-11-30.1
+ARG PLUGIN_BUNDLE_VERSION=2026-12-01.1
 
-COPY plugin-bundle/ /opt/dsh-plugin-bundle/
+COPY plugins/dsh-plugin-bundle/ /opt/dsh-plugin-bundle/
 
 # 构建期安装需要访问 registry.npmjs.org。install.sh 设置 PNPM_HOME=/opt/pnpm,pnpm 会把 store 写到那里;
 # 装完连同方案包源码、root 的缓存一起删掉,不进入镜像层。
@@ -161,7 +162,7 @@ RUN set -eux; \
     test -f /opt/dsh-plugins/profiles/web/node_modules/dsh-todo-panel/package.json; \
     test -f /opt/dsh-plugins/skills/tech-doc-style-chinese/SKILL.md
 
-COPY seed-entrypoint.sh /usr/local/bin/dsh-seeding-entrypoint
+COPY source-image/seed-entrypoint.sh /usr/local/bin/dsh-seeding-entrypoint
 RUN chmod 0755 /usr/local/bin/dsh-seeding-entrypoint
 
 LABEL io.dsh.plugin-bundle="dsh-plugin-bundle ${PLUGIN_BUNDLE_VERSION}" \

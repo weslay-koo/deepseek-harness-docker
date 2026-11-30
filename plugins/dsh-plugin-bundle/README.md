@@ -120,7 +120,7 @@ CMD ["web","--patch","/opt/dsh-web.cordis.patch.yml","--no-open"]
 | 项 | 说明 |
 |---|---|
 | 模型 provider | 镜像内不含。首次启动后在 GUI「设置 → 模型」配置，或挂载自己的 `cordis.patch.yml` |
-| MCP | 镜像内不含（命令路径与主机相关）。需要时在运行期挂载配置 |
+| MCP | 定义已预置（`mcp-vivado`、`mcp-rea`），按环境变量启用；后端为宿主机专有工具，运行时挂载。见第 8 节 |
 | 本地 tar 插件 | 已确认允许再分发（2026-11-30 由使用方确认），可直接打进公开镜像 |
 | 用户自建插件 | 已剔除（如 `@dsh-local/view-*`） |
 | 升级插件 | 改 `seed/profiles/web/package.json` 后重新打包；`MANIFEST.json` 会自动带新校验和 |
@@ -146,3 +146,33 @@ sh scripts/scan-secrets.sh seed
 | 2026-11-30 | `seed/packages/dsh-todo-panel-0.2.1.tgz` | `lib/index.js`：`inject` 的 `webRuntime` 改为 `webStartup`；`ctx.webRuntime?.trustedHosts` 改为 `ctx.webStartup?.trustedHosts`；包版本改为 `0.2.1` | 上游升级指南（v0.2.1-alpha.1）说明 Web profile 不再提供 `webRuntime` 服务，注入它的插件会一直 pending；未打补丁时实测 `todo-panel (dsh-todo-panel): pending (waiting for service: webRuntime)`，补丁后 15 个 bundle 全部激活 |
 
 `MANIFEST.json` 已同步新的 sha256（`3844282c…`）。
+
+## 8. 在仓库中的位置与 MCP
+
+本目录位于仓库根 `plugins/dsh-plugin-bundle/`，与上游的 `plugins/dsh-browser-desktop` 并列。`source-image/Dockerfile` 以仓库根为构建上下文，`bundle` 阶段执行本目录的 `install.sh`；在仓库根执行 `docker build -f source-image/Dockerfile .` 即可得到预装本方案包的镜像。
+
+### MCP（`seed/profiles/web/cordis.patch.yml` 末尾）
+
+两行 `@deepseek-ai/dsh-mcp-client` 定义随 profile 播种，**未设置变量时禁用**，`failOnStartupError: false`：
+
+| 行 | 启用条件 | 相关变量 |
+|---|---|---|
+| `mcp-vivado` | 设置 `DSH_MCP_VIVADO_COMMAND` | `DSH_MCP_VIVADO_ARGS`（默认 `-m vivado_mcp`）、`VIVADO_PATH`、`DSH_MCP_VIVADO_LOG_DIR` |
+| `mcp-rea` | 设置 `DSH_MCP_REA_COMMAND` | `DSH_MCP_REA_ARGS`（脚本是路径 + `mcp`）、`GHIDRA_INSTALL_DIR`、`JAVA_HOME` |
+
+后端（Vivado、Python venv、`rea-agents`、Ghidra、JDK）是宿主机上的专有工具，不进镜像。要在 x86 本机启用，把工具目录**按原路径**挂进容器并传入变量，例如：
+
+```bash
+docker run ... \
+  -v /root/.dsh/mcp/vivado-mcp:/root/.dsh/mcp/vivado-mcp \
+  -v /home/eda_tools/Xilinx:/home/eda_tools/Xilinx:ro \
+  -e DSH_MCP_VIVADO_COMMAND=/root/.dsh/mcp/vivado-mcp/venv/bin/python \
+  -e VIVADO_PATH=/home/eda_tools/Xilinx/2025.2/Vivado/bin/vivado \
+  -e DSH_MCP_REA_COMMAND=/root/.dsh/mcp/rea/node/bin/node \
+  -e 'DSH_MCP_REA_ARGS=/root/.dsh/mcp/rea/node_modules/rea-agents/scripts/rea.mjs mcp' \
+  -v /root/.dsh/mcp/rea:/root/.dsh/mcp/rea -v /opt/ghidra_12.2_PUBLIC:/opt/ghidra_12.2_PUBLIC:ro \
+  -e GHIDRA_INSTALL_DIR=/opt/ghidra_12.2_PUBLIC -e JAVA_HOME=/usr/lib/jvm/java-25-openjdk \
+  dsh-source:bundle
+```
+
+arm64 设备（RK3568）通常没有这些工具，不设置变量即可，两行保持禁用。新增 MCP 时在本文件追加同样的环境变量门控行，并把变量名登记到 `MANIFEST.json` 的 `mcp.servers`；不要把宿主机绝对路径写进 `seed/`（`scripts/scan-secrets.sh` 会拦截 `/root/.dsh`、`REDACTED-PATH`）。
