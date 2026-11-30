@@ -35,7 +35,7 @@ on:
         default: false
 
 permissions:
-  contents: read
+  contents: write   # 失败日志推到 ci-logs 分支
   packages: write
 
 concurrency:
@@ -96,35 +96,57 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build and push runtime (${{ matrix.arch }})
-        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
-        with:
-          context: ./source-image
-          target: runtime
-          platforms: ${{ matrix.platform }}
-          push: true
-          tags: ${{ env.IMAGE }}:${{ env.VERSION }}-${{ matrix.arch }}
-          build-args: |
-            DSH_REF=${{ needs.plan.outputs.ref }}
-            DSH_VERSION=${{ env.VERSION }}
-          cache-from: type=gha,scope=${{ matrix.arch }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.arch }}
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -o pipefail
+          docker buildx build \
+            --target runtime --platform "$PLATFORM" --push --progress=plain \
+            --tag "${IMAGE}:${VERSION}-${ARCH}" \
+            --build-arg "DSH_REF=${{ needs.plan.outputs.ref }}" --build-arg "DSH_VERSION=${VERSION}" \
+            --cache-from "type=gha,scope=${ARCH}" --cache-to "type=gha,mode=max,scope=${ARCH}" \
+            ./source-image 2>&1 | tee "build-runtime-${ARCH}.log"
+          df -h / /var/lib/docker 2>/dev/null || df -h /
 
       - name: Smoke runtime (native ${{ matrix.arch }})
         run: ./source-image/ci/smoke.sh "${{ env.IMAGE }}:${{ env.VERSION }}-${{ matrix.arch }}" "${{ env.VERSION }}" "${{ needs.plan.outputs.require_landlock }}"
 
       - name: Build and push bundle (${{ matrix.arch }})
-        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
-        with:
-          context: ./source-image
-          target: bundle
-          platforms: ${{ matrix.platform }}
-          push: true
-          tags: ${{ env.IMAGE }}:${{ env.VERSION }}-bundle-${{ matrix.arch }}
-          build-args: |
-            DSH_REF=${{ needs.plan.outputs.ref }}
-            DSH_VERSION=${{ env.VERSION }}
-          cache-from: type=gha,scope=${{ matrix.arch }}
-          cache-to: type=gha,mode=min,scope=${{ matrix.arch }}-bundle
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -o pipefail
+          docker buildx build \
+            --target bundle --platform "$PLATFORM" --push --progress=plain \
+            --tag "${IMAGE}:${VERSION}-bundle-${ARCH}" \
+            --build-arg "DSH_REF=${{ needs.plan.outputs.ref }}" --build-arg "DSH_VERSION=${VERSION}" \
+            --cache-from "type=gha,scope=${ARCH}" --cache-to "type=gha,mode=min,scope=${ARCH}-bundle" \
+            ./source-image 2>&1 | tee "build-bundle-${ARCH}.log"
+
+      - name: Publish failure log to ci-logs
+        if: failure()
+        env:
+          ARCH: ${{ matrix.arch }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -u
+          dst=/tmp/ci-logs-publish
+          rm -rf "$dst"
+          if ! git clone --quiet --depth 1 --branch ci-logs "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$dst" 2>/dev/null; then
+            git clone --quiet --depth 1 "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$dst"
+            git -C "$dst" checkout --quiet --orphan ci-logs
+            git -C "$dst" rm -rq --ignore-unmatch .
+          fi
+          git -C "$dst" config user.name "github-actions[bot]"
+          git -C "$dst" config user.email "github-actions[bot]@users.noreply.github.com"
+          mkdir -p "$dst/${ARCH}"
+          for f in build-runtime-*.log build-bundle-*.log; do
+            [ -f "$f" ] && { tail -n 400 "$f" > "$dst/${ARCH}/${f%.log}.tail.log"; cp "$f" "$dst/${ARCH}/"; }
+          done
+          git -C "$dst" add -A
+          git -C "$dst" commit -q -m "ci log: run ${GITHUB_RUN_ID} ${ARCH}" && git -C "$dst" push -q origin HEAD:ci-logs || echo "nothing to publish"
 
       - name: Smoke bundle (native ${{ matrix.arch }})
         run: ./source-image/ci/smoke-bundle.sh "${{ env.IMAGE }}:${{ env.VERSION }}-bundle-${{ matrix.arch }}" "${{ env.VERSION }}"
