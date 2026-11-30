@@ -50,10 +50,16 @@ RUN pnpm run build
 # 不需要日志也能判断卡在安装、产物还是启动。
 # --prod 会重建 node_modules;容器内没有 TTY,pnpm 默认拒绝清理并退出。
 # CI=true 与 confirm-modules-purge=false 让它在无人值守下直接重建。
+# --ignore-scripts 跳过根项目的 postinstall(它依赖开发工具 lefthook,生产闭包中不存在);
+# 真正需要的原生模块在下一步单独重建。
 RUN set -eux; \
     CI=true pnpm install --prod --frozen-lockfile --store-dir /pnpm-store \
       --config.allow-unused-patches=true \
-      --config.confirm-modules-purge=false
+      --config.confirm-modules-purge=false \
+      --ignore-scripts
+
+RUN set -eux; \
+    pnpm rebuild node-pty koffi @deepseek-ai/dsh-subprocess-local
 
 RUN set -eux; \
     rm -rf /src/.git /src/benchmarks /src/website /src/snapshots
