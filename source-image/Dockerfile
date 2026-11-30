@@ -85,7 +85,7 @@ COPY entrypoint.sh /usr/local/bin/dsh-entrypoint
 
 RUN chmod 0755 /usr/local/bin/dsh-entrypoint \
     && chmod 0644 /opt/dsh-web-relay.cjs /opt/dsh-web.cordis.patch.yml \
-    && test "$(node /opt/dsh/lib/bin.js --version)" != ""
+    && test "$(node /opt/dsh/apps/cli/lib/bin.js --version)" != ""
 
 ENV DSH_HOME=/home/node/.dsh \
     HOME=/workspace \
