@@ -1,0 +1,135 @@
+{
+  "schemaVersion": 1,
+  "name": "dsh-plugin-bundle",
+  "version": "2026-11-30.1",
+  "description": "DSH 插件 + Skill + 安装命令打包，供其他程序构建 Docker 镜像时非交互安装。",
+  "dsh": {
+    "runtime": ">=0.2.3",
+    "profile": "web",
+    "cliDefault": "/opt/dsh/apps/cli/lib/bin.js"
+  },
+  "install": {
+    "script": "install.sh",
+    "prefixDefault": "/opt/dsh-plugins",
+    "pnpm": "11.28.5",
+    "dryRun": "--dry-run",
+    "scan": "scripts/scan-secrets.sh",
+    "specStyle": "relative file:../../packages/*.tgz"
+  },
+  "npmPlugins": [
+    {
+      "name": "@civilization/dsh-drawio",
+      "version": "0.4.6"
+    },
+    {
+      "name": "@huanlin/dsh-plugin-better-sidebar-plugin-office",
+      "version": "0.2.0"
+    },
+    {
+      "name": "@hyzyn/dsh-codegraph",
+      "version": "0.6.22"
+    },
+    {
+      "name": "@liustack/modsearch",
+      "version": "5.10.14"
+    },
+    {
+      "name": "@nanmicoder/dsh-agent-teams",
+      "version": "0.1.31"
+    },
+    {
+      "name": "dsh-better-sidebar",
+      "version": "0.32.1"
+    },
+    {
+      "name": "dsh-browser",
+      "version": "0.1.0"
+    },
+    {
+      "name": "dsh-context",
+      "version": "0.87.1"
+    },
+    {
+      "name": "dsh-mcp-status",
+      "version": "0.3.0"
+    },
+    {
+      "name": "dsh-mnemon",
+      "version": "0.5.54"
+    },
+    {
+      "name": "dsh-vision-proxy",
+      "version": "0.4.1"
+    }
+  ],
+  "localPlugins": [
+    {
+      "name": "dsh-paper-reading",
+      "spec": "file:../../packages/dsh-paper-reading-0.1.28-patched.tgz",
+      "file": "seed/packages/dsh-paper-reading-0.1.28-patched.tgz",
+      "sha256": "de1bb5a9ca8419eb1b95d2a09975f7ae8fa8acb5051e95d658764710e2f945c4"
+    },
+    {
+      "name": "dsh-todo-panel",
+      "spec": "file:../../packages/dsh-todo-panel-0.2.1.tgz",
+      "file": "seed/packages/dsh-todo-panel-0.2.1.tgz",
+      "sha256": "3844282ce7a57a730ef5ba0c61128bf8681588860dde86ddbf72e86cfa9d2c71",
+      "patched": {
+        "version": "0.2.1",
+        "date": "2026-11-30",
+        "change": "inject webRuntime -> webStartup; ctx.webRuntime.trustedHosts -> ctx.webStartup.trustedHosts (upstream guide v0.2.1-alpha.1: the Web profile no longer provides webRuntime)"
+      }
+    }
+  ],
+  "skills": [
+    "tech-doc-style-chinese"
+  ],
+  "profileFiles": [
+    "profiles/web/package.json",
+    "profiles/web/pnpm-workspace.yaml",
+    "profiles/web/cordis.patch.yml"
+  ],
+  "bundlesOrder": [
+    "@deepseek-ai/dsh-base",
+    "@deepseek-ai/dsh-web-app",
+    "dsh-better-sidebar",
+    "@huanlin/dsh-plugin-better-sidebar-plugin-office",
+    "dsh-browser",
+    "dsh-context",
+    "dsh-mnemon",
+    "@liustack/modsearch",
+    "@nanmicoder/dsh-agent-teams",
+    "dsh-vision-proxy",
+    "dsh-mcp-status",
+    "@hyzyn/dsh-codegraph",
+    "@civilization/dsh-drawio",
+    "dsh-todo-panel",
+    "dsh-paper-reading"
+  ],
+  "outputs": [
+    "<prefix>/profiles/web",
+    "<prefix>/packages",
+    "<prefix>/skills",
+    "<prefix>/BUILD_INFO.json"
+  ],
+  "secrets": {
+    "included": false,
+    "scanRequired": true,
+    "excludes": [
+      "node_modules",
+      ".git"
+    ]
+  },
+  "exitCodes": {
+    "0": "success",
+    "2": "bad args",
+    "3": "no node/cli",
+    "4": "pnpm install failed",
+    "5": "secret scan hit"
+  },
+  "redistribution": {
+    "localPlugins": "allowed",
+    "confirmedAt": "2026-11-30",
+    "note": "dsh-paper-reading 与 dsh-todo-panel 可随镜像公开分发"
+  }
+}

@@ -1,0 +1,102 @@
+#!/usr/bin/env bash
+# bundle 变体的 smoke(在与镜像同架构的原生 runner 上执行):
+#   pnpm 对运行用户可用、首次启动播种、插件全部激活、客户端包下发、todo-panel API 已挂载且受围栏保护、
+#   再次启动不覆盖已有 profile。
+#
+#   ./ci/smoke-bundle.sh <image> [expected_version]
+set -Eeuo pipefail
+
+image="${1:?usage: smoke-bundle.sh <image> [expected_version]}"
+expected_version="${2:-0.2.3-alpha.3}"
+suffix="$$"
+cid="dsh-bundle-smoke-${suffix}"
+volume="dsh-bundle-smoke-home-${suffix}"
+jar=""
+
+cleanup() {
+  docker rm -f "${cid}" >/dev/null 2>&1 || true
+  docker volume rm "${volume}" >/dev/null 2>&1 || true
+  [ -n "${jar}" ] && rm -f "${jar}"
+  return 0
+}
+trap cleanup EXIT INT TERM
+fail() { echo "::error::smoke-bundle: ${*}" >&2; exit 1; }
+step() { printf '\n== %s\n' "${*}"; }
+
+step "version"
+got="$(timeout 120 docker run --rm "${image}" --version)"
+[ "${got}" = "${expected_version}" ] || fail "dsh --version: expected ${expected_version}, got '${got}'"
+echo "dsh ${got}"
+
+step "pnpm usable by the runtime user"
+got="$(timeout 120 docker run --rm --entrypoint pnpm "${image}" --version)"
+[ "${got}" = "11.28.5" ] || fail "pnpm --version as node: expected 11.28.5, got '${got}'"
+echo "pnpm ${got}"
+
+start_container() {
+  docker run -d --name "${cid}" \
+    -p 127.0.0.1::3080 \
+    --read-only \
+    --tmpfs /tmp:rw,noexec,nosuid,nodev,size=512m \
+    --tmpfs /workspace:rw,nosuid,nodev,size=512m,uid=1000,gid=1000 \
+    --cap-drop ALL \
+    --security-opt no-new-privileges:true \
+    -v "${volume}:/home/node/.dsh" \
+    "${image}" >/dev/null
+  docker port "${cid}" 3080/tcp | head -1 | awk -F: '{ print $NF }'
+}
+
+wait_ready() {  # $1 = port; prints the launch token
+  local port="$1" code="" token=""
+  for _ in $(seq 1 120); do
+    code="$(curl --silent --output /dev/null --write-out '%{http_code}' "http://127.0.0.1:${port}/" || true)"
+    token="$(docker logs "${cid}" 2>&1 | sed -n 's#^dsh web: http://127\.0\.0\.1:[0-9][0-9]*/?token=\([^ ]*\).*#\1#p' | tail -n 1 || true)"
+    if [ "${code}" = "401" ] && [ -n "${token}" ]; then printf '%s' "${token}"; return 0; fi
+    sleep 1
+  done
+  docker logs "${cid}" 2>&1 | tail -n 40 >&2 || true
+  fail "web did not become ready (last code ${code:-none})"
+}
+
+step "first start seeds DSH_HOME"
+port="$(start_container)"
+token="$(wait_ready "${port}")"
+base="http://127.0.0.1:${port}"
+docker logs "${cid}" 2>&1 | grep -q '首次启动' || fail "seeding did not run on an empty DSH_HOME"
+bundles="$(docker exec "${cid}" node -e 'console.log(require(process.env.DSH_HOME + "/profiles/web/package.json").dsh.profile.bundles.length)')"
+[ "${bundles}" = "15" ] || fail "expected 15 bundles in the seeded profile, got ${bundles}"
+docker exec "${cid}" sh -c 'test -f "$DSH_HOME/skills/tech-doc-style-chinese/SKILL.md" && test -f "$DSH_HOME/BUILD_INFO.json"' || fail "seeded DSH_HOME lacks the skill or BUILD_INFO.json"
+echo "seeded 15 bundles + skill"
+
+step "all plugins activated"
+if docker logs "${cid}" 2>&1 | grep -qE 'did not activate|pending \(waiting for service'; then
+  docker logs "${cid}" 2>&1 | grep -E 'did not activate|pending \(waiting for service' >&2 || true
+  fail "some plugin did not activate"
+fi
+echo "no pending or failed plugin entries"
+
+step "client bundles served"
+jar="$(mktemp)"
+code="$(curl --silent --output /dev/null --cookie-jar "${jar}" --write-out '%{http_code}' "${base}/?token=${token}")"
+[ "${code}" = "303" ] || fail "token exchange returned ${code}"
+index="$(curl --silent --cookie "${jar}" "${base}/")"
+for id in dsh-todo-panel dsh-paper-reading dsh-better-sidebar dsh-context dsh-mnemon @liustack/modsearch @nanmicoder/dsh-agent-teams @hyzyn/dsh-codegraph @civilization/dsh-drawio dsh-mcp-status; do
+  grep -q "\"id\":\"${id}\"" <<<"${index}" || fail "client bundle missing from boot manifest: ${id}"
+done
+echo "10 client bundle ids present in the boot manifest"
+
+step "todo-panel API mounted and fenced"
+code="$(curl --silent --output /dev/null --cookie "${jar}" --write-out '%{http_code}' -H "Origin: ${base}" "${base}/todo/api")"
+[ "${code}" = "405" ] || fail "GET /todo/api with session: expected 405 (method-error), got ${code}"
+code="$(curl --silent --output /dev/null --cookie "${jar}" --write-out '%{http_code}' -H 'Origin: http://evil.example' "${base}/todo/api")"
+[ "${code}" = "403" ] || fail "GET /todo/api with cross-site Origin: expected 403, got ${code}"
+echo "mounted (405 on GET), cross-site Origin rejected (403)"
+
+step "second start keeps the existing profile"
+docker rm -f "${cid}" >/dev/null
+port="$(start_container)"
+wait_ready "${port}" >/dev/null
+docker logs "${cid}" 2>&1 | grep -q '跳过 seeding' || fail "seeding should be skipped when a profile exists"
+echo "seeding skipped on second start"
+
+printf '\nsmoke-bundle passed for %s\n' "${image}"

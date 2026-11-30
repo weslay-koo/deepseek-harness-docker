@@ -1,0 +1,23 @@
+# ============================================================================
+# 用法：把这份片段并入你的 DSH 镜像构建（base 镜像需已包含 DSH CLI 与 node）
+# ============================================================================
+ARG BASE_IMAGE=ghcr.io/weslay-koo/deepseek-harness-docker/dsh-source:0.2.3-alpha.3-amd64
+FROM ${BASE_IMAGE}
+
+USER root
+
+# ① 把方案包放进构建上下文（放 /opt 下，之后可从最终镜像删除源码）
+COPY dsh-plugin-bundle/ /opt/dsh-plugin-bundle/
+
+# ② 构建期安装：装依赖 + 安全扫描 + 写 BUILD_INFO.json
+#    退出码非 0 必须让构建失败（下面 && 已保证）
+RUN sh /opt/dsh-plugin-bundle/install.sh --prefix /opt/dsh-plugins \
+ && chown -R node:node /opt/dsh-plugins
+
+# ③ 运行时首次启动铺底座（见 examples/seeding-entrypoint.sh）
+COPY dsh-plugin-bundle/examples/seeding-entrypoint.sh /usr/local/bin/dsh-seeding-entrypoint
+RUN chmod 0755 /usr/local/bin/dsh-seeding-entrypoint
+
+USER node
+ENTRYPOINT ["/usr/bin/tini","--","/usr/local/bin/dsh-seeding-entrypoint"]
+CMD ["web","--patch","/opt/dsh-web.cordis.patch.yml","--no-open"]

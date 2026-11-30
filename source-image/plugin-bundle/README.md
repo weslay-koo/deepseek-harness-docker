@@ -1,0 +1,148 @@
+# dsh-plugin-bundle
+
+把当前这套 DSH 插件、Skill 与安装命令打成一个**位置无关**的方案包，供其他程序在构建 Docker 镜像时非交互安装。
+
+- **不含** API Key、凭据文件、主机绝对路径、MCP 主机命令
+- **不下载** DSH 本体，只依赖镜像里已有的 `node` + DSH CLI
+- **可机读**：`MANIFEST.json` 描述内容，`install.sh` 最后一行输出 JSON
+
+---
+
+## 1. 包结构
+
+```text
+dsh-plugin-bundle/
+├── MANIFEST.json                 # 机读清单：插件版本、tar 校验和、输出路径、退出码
+├── install.sh                    # 非交互安装器（构建期调用）
+├── scripts/scan-secrets.sh       # 出厂扫描：凭据/主机路径/明文 key
+├── seed/
+│   ├── profiles/web/             # 脱敏的 profile 模板
+│   │   ├── package.json          #   依赖 + bundles 顺序（tar 路径用占位符）
+│   │   ├── pnpm-workspace.yaml   #   allowBuilds / 发布时间白名单
+│   │   └── cordis.patch.yml      #   仅 UI 偏好与插件参数，无 provider/MCP
+│   ├── packages/                 # 本地 tar 包插件（2 个）
+│   └── skills/                   # Skill（1 个）
+└── examples/
+    ├── Dockerfile.fragment       # 怎么并入你的镜像构建
+    ├── seeding-entrypoint.sh     # 运行期首次启动铺底座
+    └── build.sh                  # 外部程序调用示例
+```
+
+---
+
+## 2. 契约（给调用方）
+
+### 输入
+
+| 项 | 要求 |
+|---|---|
+| 基础镜像 | 已含 DSH CLI（默认 `/opt/dsh/apps/cli/lib/bin.js`）与 `node` |
+| 环境 | 构建期可访问 `registry.npmjs.org`（装插件依赖） |
+| 变量（可选） | `DSH_NODE` 指定 node；`DSH_CLI` 指定 CLI；`DSH_PNPM_VERSION` 覆盖 pnpm 版本 |
+
+### 调用
+
+```sh
+sh install.sh --prefix /opt/dsh-plugins
+```
+
+| 参数 | 说明 |
+|---|---|
+| `--prefix DIR` | 安装根目录，默认 `/opt/dsh-plugins`；也可用 `--dsh-home` 直装进运行用户的 DSH_HOME |
+| `--dry-run` | 只打印动作，不改文件 |
+| `--skip-scan` | 跳过扫描（不推荐，公开发布时不要用） |
+
+### 输出
+
+```text
+<prefix>/profiles/web/      # 已装好 node_modules 的 profile
+<prefix>/packages/          # 本地插件 tar
+<prefix>/skills/            # Skill
+<prefix>/BUILD_INFO.json    # 安装元数据
+```
+
+最后一行 JSON，便于调用方解析：
+
+```json
+{"ok":true,"prefix":"/opt/dsh-plugins","deps":13,"bundles":15,"secrets":"clean"}
+```
+
+### 退出码
+
+| 码 | 含义 |
+|---|---|
+| 0 | 成功 |
+| 2 | 参数错误 |
+| 3 | 找不到 node 或 DSH CLI |
+| 4 | pnpm 安装失败 |
+| 5 | 安全扫描命中 |
+
+> **调用方必须让非 0 退出码中断构建**（`RUN ... && ...` 或 `set -e`）。
+
+---
+
+## 3. 集成到 Docker 构建
+
+```dockerfile
+FROM ghcr.io/weslay-koo/deepseek-harness-docker/dsh-source:0.2.3-alpha.3-amd64
+USER root
+COPY dsh-plugin-bundle/ /opt/dsh-plugin-bundle/
+RUN sh /opt/dsh-plugin-bundle/install.sh --prefix /opt/dsh-plugins \
+ && chown -R node:node /opt/dsh-plugins
+COPY dsh-plugin-bundle/examples/seeding-entrypoint.sh /usr/local/bin/dsh-seeding-entrypoint
+RUN chmod 0755 /usr/local/bin/dsh-seeding-entrypoint
+USER node
+ENTRYPOINT ["/usr/bin/tini","--","/usr/local/bin/dsh-seeding-entrypoint"]
+CMD ["web","--patch","/opt/dsh-web.cordis.patch.yml","--no-open"]
+```
+
+**为什么要 seeding**：`DSH_HOME` 是运行期卷（可能不存在）。镜像把底座放在 `/opt/dsh-plugins`，由 `seeding-entrypoint.sh` 在**首次启动**时复制到 `$DSH_HOME`，之后不再覆盖——用户自己的模型配置与会话数据不会被冲掉。
+
+---
+
+## 4. 安全保证
+
+`install.sh` 默认在装完后执行 `scripts/scan-secrets.sh`，命中即退出码 5，构建失败。扫描内容：
+
+| 类别 | 规则 |
+|---|---|
+| 凭据文件 | `.credentials.yaml` / `.env` / `id_rsa` / `id_ed25519` 等 |
+| 密钥形态 | `sk-…`、`apiKey = …`、`ghp_…` |
+| 主机痕迹 | `REDACTED-PATH`、`/root/.dsh`、特定网关域名、账号标识 |
+| 明文配置 | `apiKey:`（只允许 `apiKeyEnv:` 引用名） |
+
+**发布前建议**：把 `echo "$TOKEN" | docker login` 等步骤放在 CI secrets 里，模型 Key 用运行期环境变量注入，不要写进镜像层。
+
+---
+
+## 5. 已知边界
+
+| 项 | 说明 |
+|---|---|
+| 模型 provider | 镜像内不含。首次启动后在 GUI「设置 → 模型」配置，或挂载自己的 `cordis.patch.yml` |
+| MCP | 镜像内不含（命令路径与主机相关）。需要时在运行期挂载配置 |
+| 本地 tar 插件 | 已确认允许再分发（2026-11-30 由使用方确认），可直接打进公开镜像 |
+| 用户自建插件 | 已剔除（如 `@dsh-local/view-*`） |
+| 升级插件 | 改 `seed/profiles/web/package.json` 后重新打包；`MANIFEST.json` 会自动带新校验和 |
+
+---
+
+## 6. 自检
+
+```sh
+# 位置无关性 + 参数校验（不改文件）
+sh install.sh --prefix /tmp/seed-test --dry-run
+
+# 出厂扫描（应输出 ✓ 无风险）
+sh scripts/scan-secrets.sh seed
+```
+
+---
+
+## 7. 仓库内修改记录
+
+| 日期 | 文件 | 修改 | 原因 |
+|---|---|---|---|
+| 2026-11-30 | `seed/packages/dsh-todo-panel-0.2.1.tgz` | `lib/index.js`：`inject` 的 `webRuntime` 改为 `webStartup`；`ctx.webRuntime?.trustedHosts` 改为 `ctx.webStartup?.trustedHosts`；包版本改为 `0.2.1` | 上游升级指南（v0.2.1-alpha.1）说明 Web profile 不再提供 `webRuntime` 服务，注入它的插件会一直 pending；未打补丁时实测 `todo-panel (dsh-todo-panel): pending (waiting for service: webRuntime)`，补丁后 15 个 bundle 全部激活 |
+
+`MANIFEST.json` 已同步新的 sha256（`3844282c…`）。

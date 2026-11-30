@@ -1,0 +1,16 @@
+packages:
+  - .
+
+nodeLinker: hoisted
+autoInstallPeers: false
+
+allowBuilds:
+  protobufjs: true
+  sharp: true
+  'dsh-vision-proxy@0.4.1': true
+  # file: 规格必须写全限定名 <name>@file:<spec>
+  'dsh-paper-reading@file:../../packages/dsh-paper-reading-0.1.28-patched.tgz': true
+  'dsh-todo-panel@file:../../packages/dsh-todo-panel-0.2.1.tgz': true
+
+minimumReleaseAgeExclude:
+  - dsh-mnemon@0.5.54

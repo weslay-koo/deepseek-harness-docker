@@ -1,8 +1,15 @@
-# 从源码构建 DSH 镜像（双架构）
+# 从源码构建 DSH 镜像（双架构，含开箱即用变体）
 
-从上游源码树按 **commit** 构建 DeepSeek Harness 运行时镜像，不含 Chromium、Xvfb、noVNC 与浏览器插件。`linux/amd64` 用于本机验证 Web 端；`linux/arm64` 用于 RK3568 等无桌面设备。
+从上游源码树按 **commit** 构建 DeepSeek Harness 运行时镜像，不含 Chromium、Xvfb、noVNC。`linux/amd64` 用于本机验证 Web 端；`linux/arm64` 用于 RK3568 等无桌面设备。
 
-当前基线：`dsh-v0.2.3-alpha.3`（`841f76d3c51966375ebed9b25512ebce4ac02079`），`pnpm@11.28.5`，Node `24.22.3`。
+每个架构有两个变体：
+
+| 变体 | Dockerfile 目标 | 内容 |
+| --- | --- | --- |
+| runtime | `--target runtime` | 纯净运行时（默认 profile） |
+| **bundle（默认）** | `--target bundle` 或不指定 | 运行时 + `dsh-plugin-bundle`：11 个 npm 插件、2 个本地插件、1 个 Skill，首次启动自动播种到 `DSH_HOME` |
+
+当前基线：`dsh-v0.2.3-alpha.3`（`841f76d3c51966375ebed9b25512ebce4ac02079`），`pnpm@11.28.5`，Node `24.22.3`，方案包 `dsh-plugin-bundle 2026-11-30.1`。
 
 ## 流水线
 
@@ -11,20 +18,39 @@
 | job | 内容 |
 | --- | --- |
 | `plan` | 解析输入：上游 commit、镜像 tag、是否强制要求 Landlock 启动器 |
-| `build`（矩阵） | `amd64` 在 `ubuntu-24.04`、`arm64` 在 `ubuntu-24.04-arm` 原生构建并推送单架构 tag，然后在同一台 runner 上执行 `ci/smoke.sh` |
-| `merge` | `docker buildx imagetools create` 合并成多架构 tag |
+| `build`（矩阵） | `amd64` 在 `ubuntu-24.04`、`arm64` 在 `ubuntu-24.04-arm` 原生构建 runtime 与 bundle 两个变体并推送，再在同一台 runner 上执行 `ci/smoke.sh` 与 `ci/smoke-bundle.sh` |
+| `merge` | 把两个变体各自合并成多架构 tag |
 
-触发：`push` 到 `main` 且改动 `source-image/**` 或工作流文件；或在 Actions 页面 `workflow_dispatch` 手动指定 commit 与 tag。
+触发：`push` 到 `main` 且改动 `source-image/**` 或工作流文件；或 `workflow_dispatch` 手动指定 commit 与 tag。
 
 产物（GHCR，tag 可覆盖；设备侧按 digest 固定）：
 
 ```
-ghcr.io/<owner>/<repo>/dsh-source:<version>-amd64
-ghcr.io/<owner>/<repo>/dsh-source:<version>-arm64
-ghcr.io/<owner>/<repo>/dsh-source:<version>        # 多架构清单
+ghcr.io/<owner>/<repo>/dsh-source:<version>[-bundle]-amd64
+ghcr.io/<owner>/<repo>/dsh-source:<version>[-bundle]-arm64
+ghcr.io/<owner>/<repo>/dsh-source:<version>            # runtime 多架构清单
+ghcr.io/<owner>/<repo>/dsh-source:<version>-bundle     # bundle 多架构清单
 ```
 
-## 构建参数
+## bundle 变体：首次启动播种
+
+镜像把装好依赖的 profile 放在 `/opt/dsh-plugins/`（`profiles/web`、`packages`、`skills`、`BUILD_INFO.json`）。入口脚本 `/usr/local/bin/dsh-seeding-entrypoint` 的规则：
+
+- `$DSH_HOME/profiles/web/package.json` **不存在**（新数据卷）→ 复制 `profiles`、`packages`、`skills` 与 `BUILD_INFO.json` 到 `$DSH_HOME`，再启动 DSH。
+- 已存在 → 什么都不动，用户的模型配置、会话、自己装的插件都保留。
+
+要让已有数据卷重新播种：停容器，删除或改名 `$DSH_HOME/profiles`、`$DSH_HOME/packages`、`$DSH_HOME/skills`，再启动。`.credentials.yaml`、`sessions/`、`storages/` 不受影响。
+
+方案包内容（`plugin-bundle/MANIFEST.json`）：`dsh-better-sidebar`、`@huanlin/dsh-plugin-better-sidebar-plugin-office`、`dsh-browser`、`dsh-context`、`dsh-mnemon`、`@liustack/modsearch`、`@nanmicoder/dsh-agent-teams`、`dsh-vision-proxy`（默认禁用）、`dsh-mcp-status`、`@hyzyn/dsh-codegraph`、`@civilization/dsh-drawio`、`dsh-todo-panel`（本地 tar）、`dsh-paper-reading`（本地 tar）、Skill `tech-doc-style-chinese`。模型 provider 与 MCP 不在镜像里，首次启动后在「设置 → 模型」配置。
+
+### 两处随镜像一起修正的问题
+
+| 问题 | 处理 |
+| --- | --- |
+| `dsh-todo-panel` 注入已不存在的 `webRuntime` 服务，永远 pending | 按上游升级指南（v0.2.1-alpha.1）改为 `webStartup`；重打包后 `MANIFEST.json` 的 sha256 已更新，详见 `plugin-bundle/README.md` 第 7 节 |
+| 构建期以 root 用 corepack 准备的 pnpm 对运行用户不可用（`dsh plugin add` 会去下载并失败） | `COREPACK_HOME=/opt/corepack` 共享给所有用户，运行时离线可用 |
+
+## 构建参数（runtime 阶段）
 
 | 参数 | 默认值 | 说明 |
 | --- | --- | --- |
@@ -33,30 +59,32 @@ ghcr.io/<owner>/<repo>/dsh-source:<version>        # 多架构清单
 | `WITH_LANDLOCK` | `1` | 额外执行 `build:native` 产出 `landlock-run`（需 `musl-tools`）；失败只告警 |
 | `WITH_BUILD_TOOLS` | `0` | 运行时是否带 `build-essential`；设备侧保持 `0` |
 
-基础镜像按 digest 固定；`pnpm install --frozen-lockfile`；保留完整依赖树，不做 `--prod` 裁剪。
+bundle 阶段的 `PLUGIN_BUNDLE_VERSION`（`2026-11-30.1`）只用于镜像标签。bundle 阶段的 `pnpm install` 需要构建环境能访问 `registry.npmjs.org`。
 
 ## Landlock 启动器
 
-上游 `pnpm run build` 的原生步骤带 `--host-addon-only`，只编译 flock 插件，不产出 `landlock-run`。本 Dockerfile 追加 `pnpm -C native/system run build:native` 来编译它（静态 musl，需 `musl-gcc`）。没有 `landlock-run` 时，有 Landlock 的内核上沙箱会落到 `SANDBOX_UNAVAILABLE`，只能用 `danger-full-access`；没有 Landlock 的内核（如官方 OpenWrt 固件）无论有没有它都只能 `danger-full-access`。
+上游 `pnpm run build` 的原生步骤带 `--host-addon-only`，只编译 flock 插件，不产出 `landlock-run`。本 Dockerfile 追加 `pnpm -C native/system run build:native` 来编译它（静态 musl，需 `musl-gcc`）。没有 `landlock-run` 时，有 Landlock 的内核上沙箱会落到 `SANDBOX_UNAVAILABLE`；没有 Landlock 的内核（如官方 OpenWrt 固件）无论有没有它都只能 `danger-full-access`。
 
-## smoke（`ci/smoke.sh`）
+## smoke
 
-在与镜像同架构的机器上执行：`./ci/smoke.sh <image> [expected_version] [require_landlock:0|1]`。检查 `--version`、回环监听配置、`landlock-run` 是否存在、`node-pty` 能否 spawn、Web 认证链（`401` → token → `303` + Cookie → `200`）、headless 无密钥时返回 `MISSING_CREDENTIAL`。
+- `ci/smoke.sh <image> [version] [require_landlock:0|1]`：`--version`、回环监听、`landlock-run`、`node-pty`、Web 认证链（`401` → token → `303` + Cookie → `200`）、headless 无密钥返回 `MISSING_CREDENTIAL`。
+- `ci/smoke-bundle.sh <image> [version]`：pnpm 对运行用户可用、首次启动播种 15 个 bundle + Skill、无 pending/未激活插件、10 个客户端包出现在前端清单、`/todo/api` 已挂载且跨站 Origin 被拒、第二次启动不覆盖已有 profile。
 
-## 本机运行（amd64）
+## 本机运行（amd64，bundle）
 
 ```bash
-docker pull ghcr.io/<owner>/<repo>/dsh-source:0.2.3-alpha.3-amd64
+docker pull ghcr.io/<owner>/<repo>/dsh-source:0.2.3-alpha.3-bundle-amd64
 
 mkdir -p /srv/dsh/workspace && chown 1000:1000 /srv/dsh/workspace
+docker volume create dsh-source-home
 docker run -d --name dsh-source \
   -p 127.0.0.1:3080:3080 \
   -v dsh-source-home:/home/node/.dsh \
   -v /srv/dsh/workspace:/workspace \
   --read-only --tmpfs /tmp:rw,noexec,nosuid,nodev,size=512m \
   --cap-drop ALL --security-opt no-new-privileges:true \
-  ghcr.io/<owner>/<repo>/dsh-source:0.2.3-alpha.3-amd64
-docker logs dsh-source 2>&1 | grep 'dsh web:'     # 取带 token 的登录地址
+  ghcr.io/<owner>/<repo>/dsh-source:0.2.3-alpha.3-bundle-amd64
+docker logs dsh-source 2>&1 | grep -E 'dsh-seed|dsh web:'   # 播种日志 + 带 token 的登录地址
 ```
 
-镜像内 DSH 只监听 `127.0.0.1:3080`，由入口脚本的 TCP 中继在容器网卡上转发。从非回环地址访问时要传 `--public-url http://<ip>:<port> --trusted-host <ip>:<port>`，否则 Host 围栏返回 `403`。`compose.yaml` 是只绑 ZeroTier 地址的示例。
+镜像内 DSH 只监听 `127.0.0.1:3080`，由入口脚本的 TCP 中继在容器网卡上转发。从非回环地址访问时要传 `--public-url http://<ip>:<port> --trusted-host <ip>:<port>`，否则 Host 围栏返回 `403`。`compose.yaml` 是只绑 ZeroTier 地址的示例（runtime 变体）。

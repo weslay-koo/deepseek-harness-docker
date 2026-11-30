@@ -1,0 +1,40 @@
+{
+  "name": "dsh-profile-web",
+  "private": true,
+  "dependencies": {
+    "@civilization/dsh-drawio": "0.4.6",
+    "@huanlin/dsh-plugin-better-sidebar-plugin-office": "0.2.0",
+    "@hyzyn/dsh-codegraph": "0.6.22",
+    "@liustack/modsearch": "5.10.14",
+    "@nanmicoder/dsh-agent-teams": "0.1.31",
+    "dsh-better-sidebar": "0.32.1",
+    "dsh-browser": "0.1.0",
+    "dsh-context": "0.87.1",
+    "dsh-mcp-status": "0.3.0",
+    "dsh-mnemon": "0.5.54",
+    "dsh-paper-reading": "file:../../packages/dsh-paper-reading-0.1.28-patched.tgz",
+    "dsh-todo-panel": "file:../../packages/dsh-todo-panel-0.2.1.tgz",
+    "dsh-vision-proxy": "0.4.1"
+  },
+  "dsh": {
+    "profile": {
+      "bundles": [
+        "@deepseek-ai/dsh-base",
+        "@deepseek-ai/dsh-web-app",
+        "dsh-better-sidebar",
+        "@huanlin/dsh-plugin-better-sidebar-plugin-office",
+        "dsh-browser",
+        "dsh-context",
+        "dsh-mnemon",
+        "@liustack/modsearch",
+        "@nanmicoder/dsh-agent-teams",
+        "dsh-vision-proxy",
+        "dsh-mcp-status",
+        "@hyzyn/dsh-codegraph",
+        "@civilization/dsh-drawio",
+        "dsh-todo-panel",
+        "dsh-paper-reading"
+      ]
+    }
+  }
+}

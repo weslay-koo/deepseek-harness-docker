@@ -64,7 +64,7 @@ RUN set -eux; \
     printf '%s\n' "$(timeout 120 node /src/apps/cli/lib/bin.js --version)" | grep -qx "${DSH_VERSION}"; \
     rm -rf /src/.git /src/benchmarks /src/website /src/snapshots /src/native/system/.release
 
-FROM ${RUNTIME_IMAGE}
+FROM ${RUNTIME_IMAGE} AS runtime
 
 ARG DSH_REF
 ARG DSH_VERSION
@@ -94,10 +94,14 @@ RUN apt-get update \
 
 # Creator 模式与 `dsh plugin add` 通过 pnpm 管理插件;核心镜像自带,
 # 否则插件安装会报 "pnpm was not found"。
-ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+# COREPACK_HOME 放在共享目录:构建期以 root 准备好的 pnpm 才能被运行用户(node)离线使用,
+# 否则 corepack 会去下载,在无网络的容器里直接失败。
+ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0 \
+    COREPACK_HOME=/opt/corepack
 RUN corepack enable \
     && corepack prepare pnpm@11.28.5 --activate \
-    && pnpm --version
+    && pnpm --version \
+    && chmod -R a+rwX /opt/corepack
 
 COPY --from=builder /src /opt/dsh
 COPY dsh-web-relay.cjs /opt/dsh-web-relay.cjs
@@ -131,4 +135,38 @@ HEALTHCHECK --interval=30s --timeout=3s --start-period=20s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:3080/').then(r=>process.exit(r.status===401?0:1)).catch(()=>process.exit(1))"
 
 ENTRYPOINT ["/usr/bin/tini", "--", "/usr/local/bin/dsh-entrypoint"]
+CMD ["web", "--patch", "/opt/dsh-web.cordis.patch.yml", "--no-open"]
+
+# ---------------------------------------------------------------------------
+# bundle 变体(默认目标):在运行时镜像之上预装 dsh-plugin-bundle
+# (11 个 npm 插件、2 个本地 tar 插件、1 个 Skill)。首次启动时由
+# /usr/local/bin/dsh-seeding-entrypoint 把 /opt/dsh-plugins 播种到 DSH_HOME;
+# 已有 profile 则不动,用户自己的模型配置与会话不会被覆盖。
+# 只需要纯净运行时时用 --target runtime。
+FROM runtime AS bundle
+
+USER root
+ARG PLUGIN_BUNDLE_VERSION=2026-11-30.1
+
+COPY plugin-bundle/ /opt/dsh-plugin-bundle/
+
+# 构建期安装需要访问 registry.npmjs.org。install.sh 设置 PNPM_HOME=/opt/pnpm,pnpm 会把 store 写到那里;
+# 装完连同方案包源码、root 的缓存一起删掉,不进入镜像层。
+# install.sh 的非 0 退出码(含安全扫描命中)会让构建失败。
+RUN set -eux; \
+    HOME=/root sh /opt/dsh-plugin-bundle/install.sh --prefix /opt/dsh-plugins; \
+    rm -rf /opt/dsh-plugin-bundle /opt/pnpm /root/.cache /root/.local/share/pnpm /root/.npm; \
+    find /tmp -mindepth 1 -delete; \
+    chown -R node:node /opt/dsh-plugins; \
+    test -f /opt/dsh-plugins/profiles/web/node_modules/dsh-todo-panel/package.json; \
+    test -f /opt/dsh-plugins/skills/tech-doc-style-chinese/SKILL.md
+
+COPY seed-entrypoint.sh /usr/local/bin/dsh-seeding-entrypoint
+RUN chmod 0755 /usr/local/bin/dsh-seeding-entrypoint
+
+LABEL io.dsh.plugin-bundle="dsh-plugin-bundle ${PLUGIN_BUNDLE_VERSION}" \
+      org.opencontainers.image.description="DeepSeek Harness (source build) with the dsh-plugin-bundle plugins and skill seeded into DSH_HOME on first start; no browser desktop"
+
+USER node
+ENTRYPOINT ["/usr/bin/tini", "--", "/usr/local/bin/dsh-seeding-entrypoint"]
 CMD ["web", "--patch", "/opt/dsh-web.cordis.patch.yml", "--no-open"]
