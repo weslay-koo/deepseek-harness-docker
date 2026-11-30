@@ -110,14 +110,17 @@ jobs:
 
       - name: Build and push ${{ matrix.variant }} (${{ matrix.arch }})
         run: |
+          # 先 --load 进本机镜像再用 docker push:buildx 的 registry exporter 对 bundle 目标不产出任何导出(run #21–#29),
+          # 改为守护进程推送,smoke 也直接用本机镜像。
           log="build-${{ matrix.variant }}-${ARCH}.log"
           if docker buildx build \
-            --target ${{ matrix.variant }} --platform "$PLATFORM" --push --progress=plain \
+            --target ${{ matrix.variant }} --platform "$PLATFORM" --load --progress=plain \
             --tag "$TAG" \
             --build-arg "DSH_REF=${{ needs.plan.outputs.ref }}" --build-arg "DSH_VERSION=${VERSION}" \
             --cache-from "type=gha,scope=${ARCH}-${{ matrix.variant }}" \
             --cache-to "type=gha,mode=max,scope=${ARCH}-${{ matrix.variant }}" \
-            ./source-image 2>&1 | tee "$log"; then
+            ./source-image 2>&1 | tee "$log" \
+            && docker push "$TAG" 2>&1 | tee -a "$log"; then
             status=0
           else
             status=$?
