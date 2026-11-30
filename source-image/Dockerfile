@@ -46,11 +46,22 @@ RUN pnpm run build
 # 不用 pnpm deploy:它在 Docker 分层文件系统上会对下层文件做硬链接(/src -> /out),
 # 触发 EXDEV;回退到 legacy deploy 后又因 allowBuilds 不随合成工程生效而报
 # ERR_PNPM_IGNORED_BUILDS。这里用标准 install 语义,两个问题都不存在。
+# 每一步单独成 RUN:构建失败时 buildx 会直接引用出错的那一条命令,
+# 不需要日志也能判断卡在安装、产物还是启动。
 RUN set -eux; \
     pnpm install --prod --frozen-lockfile --store-dir /pnpm-store \
-      --config.allow-unused-patches=true; \
-    rm -rf /src/.git /src/benchmarks /src/website /src/snapshots; \
-    test -f /src/apps/cli/lib/bin.js; \
+      --config.allow-unused-patches=true
+
+RUN set -eux; \
+    rm -rf /src/.git /src/benchmarks /src/website /src/snapshots
+
+RUN set -eux; \
+    ls -l /src/apps/cli/lib
+
+RUN set -eux; \
+    test -f /src/apps/cli/lib/bin.js
+
+RUN set -eux; \
     node /src/apps/cli/lib/bin.js --version
 
 FROM ${RUNTIME_IMAGE}
