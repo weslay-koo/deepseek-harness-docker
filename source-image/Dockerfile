@@ -40,38 +40,17 @@ RUN --mount=type=cache,target=/pnpm-store \
 
 RUN pnpm run build
 
-# 就地裁掉 devDependencies,得到可复制的运行树。
-# 生产闭包不含 desktop 等开发依赖,它们对应的 patchedDependencies 会变成“未使用补丁”,
-# pnpm 默认按错误处理;上游的生产部署同样显式放行(allow-unused-patches)。
-# 不用 pnpm deploy:它在 Docker 分层文件系统上会对下层文件做硬链接(/src -> /out),
-# 触发 EXDEV;回退到 legacy deploy 后又因 allowBuilds 不随合成工程生效而报
-# ERR_PNPM_IGNORED_BUILDS。这里用标准 install 语义,两个问题都不存在。
-# 每一步单独成 RUN:构建失败时 buildx 会直接引用出错的那一条命令,
-# 不需要日志也能判断卡在安装、产物还是启动。
-# --prod 会重建 node_modules;容器内没有 TTY,pnpm 默认拒绝清理并退出。
-# CI=true 与 confirm-modules-purge=false 让它在无人值守下直接重建。
-# --ignore-scripts 跳过根项目的 postinstall(它依赖开发工具 lefthook,生产闭包中不存在);
-# 真正需要的原生模块在下一步单独重建。
+# 不再裁剪生产依赖。pnpm 的 --prod 会删除仍属于生产依赖的工作区符号链接
+# (pnpm#13718),导致 @deepseek-ai/cordis 这类工作区包在运行时解析不到。
+# 完整安装树可以直接运行,代价是镜像更大;先用它保证产出,再单独优化体积。
 RUN set -eux; \
-    CI=true pnpm install --prod --frozen-lockfile --store-dir /pnpm-store \
-      --config.allow-unused-patches=true \
-      --config.confirm-modules-purge=false \
-      --ignore-scripts
-
-RUN set -eux; \
-    pnpm rebuild node-pty koffi @deepseek-ai/dsh-subprocess-local
+    node /src/apps/cli/lib/bin.js --version
 
 RUN set -eux; \
     rm -rf /src/.git /src/benchmarks /src/website /src/snapshots
 
 RUN set -eux; \
     ls -l /src/apps/cli/lib
-
-RUN set -eux; \
-    test -f /src/apps/cli/lib/bin.js
-
-RUN set -eux; \
-    node /src/apps/cli/lib/bin.js --version
 
 FROM ${RUNTIME_IMAGE}
 
