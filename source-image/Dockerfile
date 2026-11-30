@@ -40,10 +40,15 @@ RUN --mount=type=cache,target=/pnpm-store \
 
 RUN pnpm run build
 
-# 只保留 @deepseek-ai/dsh 及其生产依赖,得到可直接运行的独立目录。
-RUN pnpm --filter @deepseek-ai/dsh --prod deploy /out \
-    && test -f /out/lib/bin.js \
-    && node /out/lib/bin.js --version
+# 就地裁掉 devDependencies,得到可复制的运行树。
+# 不用 pnpm deploy:它在 Docker 分层文件系统上会对下层文件做硬链接(/src -> /out),
+# 触发 EXDEV;回退到 legacy deploy 后又因 allowBuilds 不随合成工程生效而报
+# ERR_PNPM_IGNORED_BUILDS。这里用标准 install 语义,两个问题都不存在。
+RUN set -eux; \
+    pnpm install --prod --frozen-lockfile --store-dir /pnpm-store; \
+    rm -rf /src/.git /src/benchmarks /src/website /src/snapshots; \
+    test -f /src/apps/cli/lib/bin.js; \
+    node /src/apps/cli/lib/bin.js --version
 
 FROM ${RUNTIME_IMAGE}
 
@@ -71,7 +76,7 @@ RUN apt-get update \
        fi \
     && rm -rf /var/lib/apt/lists/*
 
-COPY --from=builder /out /opt/dsh
+COPY --from=builder /src /opt/dsh
 COPY dsh-web-relay.cjs /opt/dsh-web-relay.cjs
 COPY web.cordis.patch.yml /opt/dsh-web.cordis.patch.yml
 COPY entrypoint.sh /usr/local/bin/dsh-entrypoint

@@ -13,7 +13,7 @@ pnpm run build
 pnpm dsh web
 ```
 
-本目录把它固化成两阶段 Dockerfile：构建阶段按 tag 拉取源码、装依赖、执行 `pnpm run build`；运行阶段用 `pnpm deploy` 只带生产依赖，配一个回环中继和最小工具集。
+本目录把它固化成两阶段 Dockerfile：构建阶段按 tag 拉取源码、装依赖、执行 `pnpm run build`；构建后执行 `pnpm install --prod` 就地裁掉 devDependencies，运行阶段复制整棵运行树，配一个回环中继和最小工具集。
 
 ## 与社区镜像的差异
 
@@ -22,7 +22,7 @@ pnpm dsh web
 | 来源 | npm 发行物 | Git tag 源码构建 |
 | 桌面 | Chromium + Xvfb + noVNC | 无 |
 | Browser Use 插件 | 预装并 attach | 无 |
-| 体积 | 约 4.6 GiB | 实测锚点约 1.3 GiB（slim 基础 + 完整依赖树；加编译工具约 1.5 GiB） |
+| 体积 | 约 4.6 GiB | 约 1.5 GiB 量级（slim 基础 + 生产依赖树；以实际构建为准） |
 | 监听 | 回环 + TCP 中继 | 同左 |
 | 健康检查 | 同时查 3080/6080/9222 | 只查 3080 的 401 |
 
@@ -82,11 +82,20 @@ docker compose up -d
 | 桌面 | 不存在 6080 监听，无 `/tmp/dsh-desktop` |
 | 资源 | 空闲 304 MiB、20 进程、UID 1000 |
 | 工作区 | 容器内以 1000:1000 写入成功 |
-| 体积 | 完整基础镜像版 2.76 GB；slim 基础 + 完整依赖树 1.35 GB |
+| 体积 | 早期装配方式实测：完整基础镜像版 2.76 GB、slim 版 1.35 GB；`pnpm install --prod` 方案以本次构建为准 |
 | Dockerfile 静态检查 | `docker buildx build --check` 无告警（修复了 `FROM ${RUNTIME_IMAGE}` 的 ARG 作用域错误） |
 | CI 工作流 | YAML 解析通过，使用原生 arm64 runner |
 
-未在本机跑完：`pnpm install --frozen-lockfile` 与 `pnpm run build` 的全量执行（网络过慢中断）。因此 Dockerfile 的构建阶段是**按上游 Run from source 的官方命令编写**，尚未在本机端到端跑通；`pnpm deploy` 的输出布局另用最小 workspace 验证过（`<out>/lib/bin.js` + `node_modules`）。首次构建请预留 20–40 分钟并观察 OOM。
+未在本机跑完：`pnpm install --frozen-lockfile` 与 `pnpm run build` 的全量执行（网络过慢中断），构建阶段仍以 CI 结果为准。首次构建请预留 20–40 分钟并观察 OOM。
+
+### 为什么不用 pnpm deploy
+
+首版 Dockerfile 用 `pnpm --filter @deepseek-ai/dsh --prod deploy /out` 装配运行时，CI 在部署步骤失败。本地复现确认了两个叠加原因：
+
+1. **EXDEV**：Docker 分层文件系统下，`/src` 的文件来自只读下层，pnpm 尝试把它们硬链接到 `/out`，跨层硬链接不被允许；其它挂载组合（如 bind mount）也会触发同样的跨设备错误。
+2. **ERR_PNPM_IGNORED_BUILDS**：共享锁文件部署失败后会回退到 legacy deploy，而合成的部署工程不继承工作区的 `allowBuilds`，`@deepseek-ai/dsh-subprocess-local` 的安装脚本被视为未授权构建脚本，在 `strictDepBuilds` 下直接报错退出。
+
+现在改用标准安装语义：构建完成后执行 `pnpm install --prod --frozen-lockfile` 就地裁剪 devDependencies，再把整棵运行树复制进镜像，入口指向 `/opt/dsh/apps/cli/lib/bin.js`。这条路径不涉及跨层硬链接，也完整继承 `allowBuilds`。
 
 ## 稳定构建路径
 
@@ -165,7 +174,7 @@ docker run --privileged --rm tonistiigi/binfmt --uninstall arm64  # 用完撤销
 
 
 ```bash
-docker run --rm --entrypoint node dsh-source:0.2.3-alpha.2 /opt/dsh/lib/bin.js --version
+docker run --rm --entrypoint node dsh-source:0.2.3-alpha.2 /opt/dsh/apps/cli/lib/bin.js --version
 curl -s -o /dev/null -w '%{http_code}\n' http://<zt-ip>:3080/     # 401
 docker stats --no-stream dsh                                     # 空闲约 0.5 GiB
 ```
