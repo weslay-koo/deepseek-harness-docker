@@ -133,9 +133,10 @@ jobs:
           digest=$(docker buildx imagetools inspect "$TAG" --format '{{json .Manifest.Digest}}' 2>&1 | tr -d '"' | head -c 120)
           echo "::notice title=pushed ${{ matrix.variant }} ${{ matrix.arch }}::${TAG} digest=${digest} | ${pushsum}"
           if [ -z "$pushsum" ]; then
-            tailmsg=$(tail -n 14 "$log" | cut -c1-110 | tr '\n' '|' | cut -c1-1600)
-            local_state=$(docker image inspect "$TAG" --format 'local-store: present' 2>/dev/null || echo 'local-store: absent')
-            echo "::notice title=build log tail ${{ matrix.variant }} ${{ matrix.arch }} (${local_state}, $(wc -l < "$log") lines)::${tailmsg}"
+            tailmsg=$(tail -n 16 "$log" | cut -c1-120 | tr '\n' '|' | cut -c1-2400)
+            local_state=$(docker image inspect "$TAG" --format 'present' 2>/dev/null || echo 'absent')
+            echo "::notice title=build log tail ${{ matrix.variant }} ${{ matrix.arch }}::lines=$(wc -l < "$log") local-store=${local_state} | ${tailmsg}"
+            echo "::notice title=registry probe ${{ matrix.variant }} ${{ matrix.arch }}::pull: $(docker pull "$TAG" 2>&1 | tail -n 2 | tr '\n' ' ' | cut -c1-300) | manifest: $(docker manifest inspect "$TAG" 2>&1 | head -c 300 | tr '\n' ' ')"
           fi
 
       - name: Smoke runtime (native ${{ matrix.arch }})
