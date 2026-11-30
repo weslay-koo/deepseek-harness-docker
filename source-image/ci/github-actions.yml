@@ -136,10 +136,9 @@ jobs:
           digest=$(docker buildx imagetools inspect "$TAG" --format '{{json .Manifest.Digest}}' 2>&1 | tr -d '"' | head -c 120)
           echo "::notice title=pushed ${{ matrix.variant }} ${{ matrix.arch }}::${TAG} digest=${digest} | ${pushsum}"
           if [ -z "$pushsum" ]; then
-            tailmsg=$(tail -n 16 "$log" | cut -c1-120 | tr '\n' '|' | cut -c1-2400)
-            local_state=$(docker image inspect "$TAG" --format 'present' 2>/dev/null || echo 'absent')
-            echo "::notice title=build log tail ${{ matrix.variant }} ${{ matrix.arch }}::lines=$(wc -l < "$log") local-store=${local_state} | ${tailmsg}"
-            echo "::notice title=registry probe ${{ matrix.variant }} ${{ matrix.arch }}::pull: $(docker pull "$TAG" 2>&1 | tail -n 2 | tr '\n' ' ' | cut -c1-300) | manifest: $(docker manifest inspect "$TAG" 2>&1 | head -c 300 | tr '\n' ' ')"
+            # 日志尾部 base64 编码后放进注解(原始文本里的字符会让注解被截断),本地解码查看
+            echo "::notice title=build log tail b64 ${{ matrix.variant }} ${{ matrix.arch }}::$(tail -n 24 "$log" | cut -c1-160 | base64 -w0)"
+            echo "::notice title=local image state ${{ matrix.variant }} ${{ matrix.arch }}::$(docker image ls --format '{{.Repository}}:{{.Tag}} {{.ID}} {{.Size}}' | grep -F 'dsh-source' | tr '\n' ';' | cut -c1-600)"
           fi
 
       - name: Smoke runtime (native ${{ matrix.arch }})
@@ -171,6 +170,10 @@ jobs:
           out="dsh-source-${VERSION}-bundle-${ARCH}.tar.gz"
           docker save "$TAG" | gzip -1 > "$out"
           sha256sum "$out" > "${out}.sha256"
+          if [ "$(stat -c %s "$out")" -lt 1000000 ]; then
+            echo "::error title=bundle artifact ${{ matrix.arch }}::docker save produced an empty archive; is the image in the local store? $(docker image inspect "$TAG" --format '{{.Id}}' 2>&1 | head -c 200)"
+            exit 1
+          fi
           ls -lh "$out" "${out}.sha256"
           echo "::notice title=bundle artifact ${{ matrix.arch }}::${out} $(du -h "$out" | cut -f1) sha256 $(cut -c1-16 "${out}.sha256")"
 
