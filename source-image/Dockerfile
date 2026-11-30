@@ -3,22 +3,19 @@
 # 从官方源码构建 DSH 运行时镜像,不含 Chromium/Xvfb/noVNC,适合无桌面的 ARM64 设备。
 #
 # 构建示例:
-#   docker build -t dsh-source:0.2.3-alpha.2 .
-#   docker buildx build --platform linux/arm64 -t dsh-source:0.2.3-alpha.2 --load .
+#   docker build -t dsh-source:0.2.3-alpha.2-arm64 .
+#   docker buildx build --platform linux/arm64 -t dsh-source:0.2.3-alpha.2-arm64 --load .
 #
-# 说明:
-#   - 构建阶段需要 Node 24.22.3+ 与 8 GB 以上内存(tsc 用了 --max-old-space-size=8192)。
-#   - 交叉构建 arm64 需要 qemu(binfmt),否则请在 arm64 主机上构建。
-#   - 依赖从 pnpm 锁文件安装;源码固定在 DSH_REF 对应的 tag。
+# 源码固定在 commit(标签可移动,commit 不可变);两个基础镜像按 digest 固定。
 
-ARG NODE_IMAGE=docker.io/library/node:24.22.3-trixie
-ARG RUNTIME_IMAGE=docker.io/library/node:24.22.3-trixie-slim
+ARG NODE_IMAGE=docker.io/library/node:24.22.3-trixie@sha256:770709aad57b8fdddbad76e76ce88139b9f8411eff7339bb0d923558498550b4
+ARG RUNTIME_IMAGE=docker.io/library/node:24.22.3-trixie-slim@sha256:4d00acb4bcc42c454c4eb801526f7ad7f772ea3bd4fd168c5cc2e384abcbb9d4
 
 FROM ${NODE_IMAGE} AS builder
 
-ARG DSH_REF=dsh-v0.2.3-alpha.2
-ARG PNPM_VERSION=11.28.5
 ARG DSH_REPOSITORY=https://github.com/deepseek-ai/deepseek-harness.git
+ARG DSH_REF=4b399c39a6d1479cd84ca591b4d7c88e24d38a96
+ARG PNPM_VERSION=11.28.5
 
 RUN apt-get update \
     && apt-get install --yes --no-install-recommends \
@@ -29,28 +26,35 @@ RUN apt-get update \
 
 WORKDIR /src
 
-RUN git clone --depth 1 --branch "${DSH_REF}" "${DSH_REPOSITORY}" . \
-    && test "$(node -p 'require("./apps/cli/package.json").version')" != ""
+# 按 commit 浅取,避免上游 tag 被移动带来的供应链漂移。
+RUN set -eux; \
+    git init -q; \
+    git remote add origin "${DSH_REPOSITORY}"; \
+    git fetch --depth 1 origin "${DSH_REF}"; \
+    git checkout -q FETCH_HEAD; \
+    test -f apps/cli/package.json
 
 RUN corepack enable && corepack prepare "pnpm@${PNPM_VERSION}" --activate
 
-# 依赖安装与构建分开,便于缓存;store 用 BuildKit 缓存加速重复构建。
 RUN --mount=type=cache,target=/pnpm-store \
     pnpm install --frozen-lockfile --store-dir /pnpm-store
 
 RUN pnpm run build
 
-# 不再裁剪生产依赖。pnpm 的 --prod 会删除仍属于生产依赖的工作区符号链接
-# (pnpm#13718),导致 @deepseek-ai/cordis 这类工作区包在运行时解析不到。
-# 完整安装树可以直接运行,代价是镜像更大;先用它保证产出,再单独优化体积。
+# 生产部署:只带 dsh 的生产依赖,得到自包含目录。
+#  - pnpmfile 把工作区构建审批从相对 @file: 翻译成 file:// 绝对地址,
+#    否则合成工程看不到 allowBuilds,会以 ERR_PNPM_IGNORED_BUILDS 退出;
+#  - package-import-method=copy 避免分层文件系统上的跨设备硬链接(EXDEV);
+#  - confirm-modules-purge 允许无 TTY 时重建目录。
 RUN set -eux; \
-    node /src/apps/cli/lib/bin.js --version
+    CI=true pnpm --filter @deepseek-ai/dsh --prod deploy /out \
+      --config.allow-unused-patches=true \
+      --config.pnpmfile=scripts/python-runtime-deploy.pnpmfile.mjs \
+      --config.package-import-method=copy \
+      --config.confirm-modules-purge=false
 
-RUN set -eux; \
-    rm -rf /src/.git /src/benchmarks /src/website /src/snapshots
-
-RUN set -eux; \
-    ls -l /src/apps/cli/lib
+RUN set -eux; ls -l /out; test -f /out/lib/bin.js
+RUN set -eux; node /out/lib/bin.js --version
 
 FROM ${RUNTIME_IMAGE}
 
@@ -78,14 +82,14 @@ RUN apt-get update \
        fi \
     && rm -rf /var/lib/apt/lists/*
 
-COPY --from=builder /src /opt/dsh
+COPY --from=builder /out /opt/dsh
 COPY dsh-web-relay.cjs /opt/dsh-web-relay.cjs
 COPY web.cordis.patch.yml /opt/dsh-web.cordis.patch.yml
 COPY entrypoint.sh /usr/local/bin/dsh-entrypoint
 
 RUN chmod 0755 /usr/local/bin/dsh-entrypoint \
     && chmod 0644 /opt/dsh-web-relay.cjs /opt/dsh-web.cordis.patch.yml \
-    && test "$(node /opt/dsh/apps/cli/lib/bin.js --version)" != ""
+    && test "$(node /opt/dsh/lib/bin.js --version)" != ""
 
 ENV DSH_HOME=/home/node/.dsh \
     HOME=/workspace \

@@ -3,7 +3,7 @@
 set -u
 
 # 安装根目录;pnpm deploy 的输出在 /opt/dsh,测试时可覆盖。
-DSH_ROOT="${DSH_ROOT:-/opt/dsh/apps/cli}"
+DSH_ROOT="${DSH_ROOT:-/opt/dsh}"
 
 dsh_pid=""
 relay_pid=""
