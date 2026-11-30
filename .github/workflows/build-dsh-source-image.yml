@@ -38,7 +38,7 @@ on:
         default: "1"
 
 permissions:
-  contents: read
+  contents: write
   packages: write
 
 concurrency:
@@ -65,18 +65,35 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build image
-        uses: docker/build-push-action@v6
-        with:
-          context: ./source-image
-          platforms: linux/arm64
-          load: true
-          push: false
-          tags: dsh-source:${{ inputs.image_tag || '0.2.3-alpha.2-arm64' }}
-          build-args: |
-            DSH_REF=${{ inputs.dsh_ref || 'dsh-v0.2.3-alpha.2' }}
-            WITH_BUILD_TOOLS=${{ inputs.with_build_tools || '1' }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+        run: |
+          set -o pipefail
+          TAG="${{ inputs.image_tag || '0.2.3-alpha.2-arm64' }}"
+          docker buildx build \
+            --platform linux/arm64 \
+            --load \
+            --tag "dsh-source:${TAG}" \
+            --build-arg "DSH_REF=${{ inputs.dsh_ref || 'dsh-v0.2.3-alpha.2' }}" \
+            --build-arg "WITH_BUILD_TOOLS=${{ inputs.with_build_tools || '1' }}" \
+            --cache-from type=gha \
+            --cache-to type=gha,mode=max \
+            ./source-image 2>&1 | tee build.log
+
+      - name: Publish failure log
+        if: failure()
+        run: |
+          set -eux
+          mkdir -p ci-logs
+          if [ -f build.log ]; then
+            tail -400 build.log > ci-logs/last-failure.log
+          else
+            echo "no build.log produced" > ci-logs/last-failure.log
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git checkout -B ci-logs
+          git add -f ci-logs/last-failure.log
+          git commit -m "ci: capture source image build failure" || true
+          git push -f origin ci-logs
 
       - name: Show image
         run: docker image ls dsh-source
