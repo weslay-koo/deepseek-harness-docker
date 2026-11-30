@@ -14,9 +14,9 @@
 | `build`（矩阵） | `amd64` 在 `ubuntu-24.04`、`arm64` 在 `ubuntu-24.04-arm` 原生构建并推送单架构 tag，然后在同一台 runner 上执行 `ci/smoke.sh` |
 | `merge` | `docker buildx imagetools create` 合并成多架构 tag |
 
-触发：`push` 到 `dsh-source-image` 分支且改动 `source-image/**` 或工作流文件；或 `workflow_dispatch` 手动指定 commit 与 tag。
+触发：`push` 到 `main` 且改动 `source-image/**` 或工作流文件；或在 Actions 页面 `workflow_dispatch` 手动指定 commit 与 tag。
 
-产物（GHCR，本分支上可覆盖；设备侧按 digest 固定）：
+产物（GHCR，tag 可覆盖；设备侧按 digest 固定）：
 
 ```
 ghcr.io/<owner>/<repo>/dsh-source:<version>-amd64

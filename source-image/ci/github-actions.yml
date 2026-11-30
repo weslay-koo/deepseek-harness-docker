@@ -8,18 +8,18 @@ name: Build DSH source image
 # 构建并做 smoke,再合并为一个多架构 tag。
 #
 # 触发:
-#   - push 到 dsh-source-image 分支,且改动 source-image/** 或本文件
+#   - push 到 main,且改动 source-image/** 或本文件
 #   - workflow_dispatch(手动指定上游 commit 与镜像 tag)
 #
 # 产物(GHCR):
 #   ghcr.io/<owner>/<repo>/dsh-source:<version>-amd64
 #   ghcr.io/<owner>/<repo>/dsh-source:<version>-arm64
 #   ghcr.io/<owner>/<repo>/dsh-source:<version>        多架构清单
-# 本分支上的 tag 可覆盖;设备侧部署请按 digest 固定。
+# tag 可覆盖;设备侧部署请按 digest 固定。
 
 on:
   push:
-    branches: [dsh-source-image]
+    branches: [main]
     paths:
       - "source-image/**"
       - ".github/workflows/build-dsh-source-image.yml"
@@ -43,7 +43,7 @@ permissions:
   packages: write
 
 concurrency:
-  group: dsh-source-image-${{ github.ref }}
+  group: dsh-source-image
   cancel-in-progress: false
 
 env:
