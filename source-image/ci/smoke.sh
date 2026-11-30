@@ -17,6 +17,7 @@ trap cleanup EXIT INT TERM
 # 刚推送的镜像在 GHCR 上可能有传播延迟:带重试地拉取
 pull_with_retry() {
   local attempt
+  docker image inspect "${image}" >/dev/null 2>&1 && return 0   # 本机已有(--load)则不拉
   for attempt in $(seq 1 24); do
     if docker pull "${image}" >/dev/null 2>&1; then return 0; fi
     sleep 5

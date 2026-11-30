@@ -160,6 +160,28 @@ jobs:
             exit "$status"
           fi
 
+      - name: Export bundle image as artifact
+        if: matrix.variant == 'bundle'
+        run: |
+          # GHCR 对 bundle 单架构 tag 的保留行为异常(推送后短暂可见随即 not found),bundle 镜像改用 Artifact 交付。
+          out="dsh-source-${VERSION}-bundle-${ARCH}.tar.gz"
+          docker save "$TAG" | gzip -1 > "$out"
+          sha256sum "$out" > "${out}.sha256"
+          ls -lh "$out" "${out}.sha256"
+          echo "::notice title=bundle artifact ${{ matrix.arch }}::${out} $(du -h "$out" | cut -f1) sha256 $(cut -c1-16 "${out}.sha256")"
+
+      - name: Upload bundle artifact
+        if: matrix.variant == 'bundle'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: dsh-source-${{ env.VERSION }}-bundle-${{ matrix.arch }}
+          path: |
+            dsh-source-*-bundle-*.tar.gz
+            dsh-source-*-bundle-*.tar.gz.sha256
+          retention-days: 14
+          compression-level: 0
+          if-no-files-found: error
+
       - name: Summary
         if: always()
         run: |
@@ -195,26 +217,29 @@ jobs:
 
       - name: Merge
         run: |
-          # GHCR 推送后有传播延迟:先等四个单架构 tag 可见,再合并
-          for variant in "" "-bundle"; do
-            for arch in amd64 arm64; do
-              ref="${IMAGE}:${VERSION}${variant}-${arch}"
-              for _ in $(seq 1 36); do
-                if docker buildx imagetools inspect "$ref" >/dev/null 2>&1; then break; fi
-                sleep 5
-              done
-              if ! err=$(docker buildx imagetools inspect "$ref" 2>&1 >/dev/null); then
-                echo "::error title=merge::${ref} not visible on GHCR after 3 min: $(echo "$err" | tr '\n' ' ' | cut -c1-800)"
-                exit 1
-              fi
-              echo "visible: ${ref}"
+          # GHCR 推送后有传播延迟:先等 runtime 的两个单架构 tag 可见,再合并
+          for arch in amd64 arm64; do
+            ref="${IMAGE}:${VERSION}-${arch}"
+            for _ in $(seq 1 36); do
+              if docker buildx imagetools inspect "$ref" >/dev/null 2>&1; then break; fi
+              sleep 5
             done
+            if ! err=$(docker buildx imagetools inspect "$ref" 2>&1 >/dev/null); then
+              echo "::error title=merge::${ref} not visible on GHCR after 3 min: $(echo "$err" | tr '\n' ' ' | cut -c1-800)"
+              exit 1
+            fi
+            echo "visible: ${ref}"
           done
           if { docker buildx imagetools create --tag "${IMAGE}:${VERSION}" "${IMAGE}:${VERSION}-amd64" "${IMAGE}:${VERSION}-arm64" \
-               && docker buildx imagetools create --tag "${IMAGE}:${VERSION}-bundle" "${IMAGE}:${VERSION}-bundle-amd64" "${IMAGE}:${VERSION}-bundle-arm64"; } 2>&1 | tee merge.log; then
-            docker buildx imagetools inspect "${IMAGE}:${VERSION}"
-            docker buildx imagetools inspect "${IMAGE}:${VERSION}-bundle"
+               && docker buildx imagetools inspect "${IMAGE}:${VERSION}"; } 2>&1 | tee merge.log; then
+            echo "runtime multi-arch tag created"
           else
             echo "::error title=merge failed::$(tail -n 12 merge.log | tr '\n' ' ' | cut -c1-2000)"
             exit 1
+          fi
+          # bundle 多架构 tag:尽力而为。GHCR 不保留 bundle 单架构 tag 时跳过;bundle 镜像由本流程的 Artifact 交付。
+          if docker buildx imagetools create --tag "${IMAGE}:${VERSION}-bundle" "${IMAGE}:${VERSION}-bundle-amd64" "${IMAGE}:${VERSION}-bundle-arm64" 2>&1 | tee merge-bundle.log; then
+            echo "::notice title=bundle multi-arch tag::created ${IMAGE}:${VERSION}-bundle"
+          else
+            echo "::warning title=bundle multi-arch tag skipped::GHCR does not retain the bundle per-arch tags (known issue); download bundle images from this run's artifacts. $(tail -n 2 merge-bundle.log | tr '\n' ' ' | cut -c1-400)"
           fi
