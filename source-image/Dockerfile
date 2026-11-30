@@ -48,9 +48,12 @@ RUN pnpm run build
 # ERR_PNPM_IGNORED_BUILDS。这里用标准 install 语义,两个问题都不存在。
 # 每一步单独成 RUN:构建失败时 buildx 会直接引用出错的那一条命令,
 # 不需要日志也能判断卡在安装、产物还是启动。
+# --prod 会重建 node_modules;容器内没有 TTY,pnpm 默认拒绝清理并退出。
+# CI=true 与 confirm-modules-purge=false 让它在无人值守下直接重建。
 RUN set -eux; \
-    pnpm install --prod --frozen-lockfile --store-dir /pnpm-store \
-      --config.allow-unused-patches=true
+    CI=true pnpm install --prod --frozen-lockfile --store-dir /pnpm-store \
+      --config.allow-unused-patches=true \
+      --config.confirm-modules-purge=false
 
 RUN set -eux; \
     rm -rf /src/.git /src/benchmarks /src/website /src/snapshots
