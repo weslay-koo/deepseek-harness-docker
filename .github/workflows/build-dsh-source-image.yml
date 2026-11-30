@@ -1,0 +1,150 @@
+name: Build DSH source image
+
+# 从上游源码(按 commit 固定)构建无桌面 DSH 镜像:amd64 与 arm64 在各自的原生 runner 上
+# 构建并做 smoke,再合并为一个多架构 tag。
+#
+# 触发:
+#   - push 到 dsh-source-image 分支,且改动 source-image/** 或本文件
+#   - workflow_dispatch(手动指定上游 commit 与镜像 tag)
+#
+# 产物(GHCR):
+#   ghcr.io/<owner>/<repo>/dsh-source:<version>-amd64
+#   ghcr.io/<owner>/<repo>/dsh-source:<version>-arm64
+#   ghcr.io/<owner>/<repo>/dsh-source:<version>        多架构清单
+# 本分支上的 tag 可覆盖;设备侧部署请按 digest 固定。
+
+on:
+  push:
+    branches: [dsh-source-image]
+    paths:
+      - "source-image/**"
+      - ".github/workflows/build-dsh-source-image.yml"
+  workflow_dispatch:
+    inputs:
+      dsh_ref:
+        description: "上游 commit(dsh-v0.2.3-alpha.3 为 841f76d3c51966375ebed9b25512ebce4ac02079)"
+        required: true
+        default: "841f76d3c51966375ebed9b25512ebce4ac02079"
+      dsh_version:
+        description: "镜像 tag,等于上游版本号"
+        required: true
+        default: "0.2.3-alpha.3"
+      require_landlock:
+        description: "landlock-run 缺失时让 smoke 失败"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: dsh-source-image-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/${{ github.repository }}/dsh-source
+
+jobs:
+  plan:
+    name: resolve inputs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      ref: ${{ steps.p.outputs.ref }}
+      version: ${{ steps.p.outputs.version }}
+      require_landlock: ${{ steps.p.outputs.require_landlock }}
+    steps:
+      - id: p
+        env:
+          IN_REF: ${{ inputs.dsh_ref }}
+          IN_VERSION: ${{ inputs.dsh_version }}
+          IN_RL: ${{ inputs.require_landlock }}
+        run: |
+          echo "ref=${IN_REF:-841f76d3c51966375ebed9b25512ebce4ac02079}" >> "$GITHUB_OUTPUT"
+          echo "version=${IN_VERSION:-0.2.3-alpha.3}" >> "$GITHUB_OUTPUT"
+          echo "require_landlock=${IN_RL:-false}" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: build ${{ matrix.arch }}
+    needs: plan
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: linux/amd64, arch: amd64, runner: ubuntu-24.04 }
+          - { platform: linux/arm64, arch: arm64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    env:
+      TAG: ghcr.io/${{ github.repository }}/dsh-source:${{ needs.plan.outputs.version }}-${{ matrix.arch }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Report disk
+        run: df -h / /var/lib/docker 2>/dev/null || df -h /
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push ${{ matrix.arch }}
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: ./source-image
+          platforms: ${{ matrix.platform }}
+          push: true
+          tags: ${{ env.TAG }}
+          build-args: |
+            DSH_REF=${{ needs.plan.outputs.ref }}
+            DSH_VERSION=${{ needs.plan.outputs.version }}
+          cache-from: type=gha,scope=${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.arch }}
+
+      - name: Smoke (native ${{ matrix.arch }})
+        run: ./source-image/ci/smoke.sh "${{ env.TAG }}" "${{ needs.plan.outputs.version }}" "${{ needs.plan.outputs.require_landlock }}"
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### DSH source image: ${{ matrix.arch }}"
+            echo ""
+            echo "- tag: \`${{ env.TAG }}\`"
+            echo "- upstream commit: \`${{ needs.plan.outputs.ref }}\`"
+            echo "- platform: ${{ matrix.platform }} on ${{ matrix.runner }} (native)"
+            echo ""
+            echo '```'
+            docker buildx imagetools inspect "${{ env.TAG }}" 2>/dev/null | head -n 40 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  merge:
+    name: merge multi-arch manifest
+    needs: [plan, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      MULTI: ghcr.io/${{ github.repository }}/dsh-source:${{ needs.plan.outputs.version }}
+    steps:
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Merge
+        run: |
+          docker buildx imagetools create --tag "${MULTI}" "${MULTI}-amd64" "${MULTI}-arm64"
+          docker buildx imagetools inspect "${MULTI}"

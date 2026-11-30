@@ -1,0 +1,4 @@
+ci/
+*.md
+compose.yaml
+.dockerignore
