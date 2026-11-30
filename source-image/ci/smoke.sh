@@ -35,8 +35,9 @@ got="$(timeout 120 docker run --rm "${image}" --version)"
 echo "dsh ${got}"
 
 step "dump-config keeps the loopback listener"
-timeout 180 docker run --rm "${image}" web --patch /opt/dsh-web.cordis.patch.yml --dump-config 2>/dev/null \
-  | grep -qE "host: '?127\.0\.0\.1'?" || fail "webserver host is not 127.0.0.1"
+# 先捕获再匹配:pipefail 下 `cmd | grep -q` 会因 grep 提前退出让 cmd 收到 SIGPIPE 而误判失败
+config="$(timeout 180 docker run --rm "${image}" web --patch /opt/dsh-web.cordis.patch.yml --dump-config 2>/dev/null || true)"
+grep -qE "host: '?127\.0\.0\.1'?" <<<"${config}" || fail "webserver host is not 127.0.0.1"
 echo "webserver.config.host = 127.0.0.1"
 
 step "Landlock launcher"

@@ -74,15 +74,17 @@ step "first start seeds DSH_HOME"
 port="$(start_container)"
 token="$(wait_ready "${port}")"
 base="http://127.0.0.1:${port}"
-docker logs "${cid}" 2>&1 | grep -q '首次启动' || fail "seeding did not run on an empty DSH_HOME"
+logs="$(docker logs "${cid}" 2>&1 || true)"
+grep -q '首次启动' <<<"${logs}" || fail "seeding did not run on an empty DSH_HOME"
 bundles="$(docker exec "${cid}" node -e 'console.log(require(process.env.DSH_HOME + "/profiles/web/package.json").dsh.profile.bundles.length)')"
 [ "${bundles}" = "15" ] || fail "expected 15 bundles in the seeded profile, got ${bundles}"
 docker exec "${cid}" sh -c 'test -f "$DSH_HOME/skills/tech-doc-style-chinese/SKILL.md" && test -f "$DSH_HOME/BUILD_INFO.json"' || fail "seeded DSH_HOME lacks the skill or BUILD_INFO.json"
 echo "seeded 15 bundles + skill"
 
 step "all plugins activated"
-if docker logs "${cid}" 2>&1 | grep -qE 'did not activate|pending \(waiting for service'; then
-  docker logs "${cid}" 2>&1 | grep -E 'did not activate|pending \(waiting for service' >&2 || true
+logs="$(docker logs "${cid}" 2>&1 || true)"
+if grep -qE 'did not activate|pending \(waiting for service' <<<"${logs}"; then
+  grep -E 'did not activate|pending \(waiting for service' <<<"${logs}" >&2 || true
   fail "some plugin did not activate"
 fi
 echo "no pending or failed plugin entries"
@@ -108,7 +110,8 @@ step "second start keeps the existing profile"
 docker rm -f "${cid}" >/dev/null
 port="$(start_container)"
 wait_ready "${port}" >/dev/null
-docker logs "${cid}" 2>&1 | grep -q '跳过 seeding' || fail "seeding should be skipped when a profile exists"
+logs="$(docker logs "${cid}" 2>&1 || true)"
+grep -q '跳过 seeding' <<<"${logs}" || fail "seeding should be skipped when a profile exists"
 echo "seeding skipped on second start"
 
 printf '\nsmoke-bundle passed for %s\n' "${image}"
