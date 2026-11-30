@@ -129,9 +129,14 @@ jobs:
             echo "::error title=buildx ${{ matrix.variant }} ${{ matrix.arch }} failed::${msg:-see job log}"
             exit "$status"
           fi
-          pushsum=$( { grep -E 'exporting|pushing|naming to|writing image' "$log" || true; } | tail -n 8 | tr '\n' ' ' | cut -c1-1500)
+          pushsum=$( { grep -E 'exporting|pushing|naming to|writing image' "$log" || true; } | tail -n 8 | tr '\n' ' ' | cut -c1-1200)
           digest=$(docker buildx imagetools inspect "$TAG" --format '{{json .Manifest.Digest}}' 2>&1 | tr -d '"' | head -c 120)
           echo "::notice title=pushed ${{ matrix.variant }} ${{ matrix.arch }}::${TAG} digest=${digest} | ${pushsum}"
+          if [ -z "$pushsum" ]; then
+            tailmsg=$(tail -n 14 "$log" | cut -c1-110 | tr '\n' '|' | cut -c1-1600)
+            local_state=$(docker image inspect "$TAG" --format 'local-store: present' 2>/dev/null || echo 'local-store: absent')
+            echo "::notice title=build log tail ${{ matrix.variant }} ${{ matrix.arch }} (${local_state}, $(wc -l < "$log") lines)::${tailmsg}"
+          fi
 
       - name: Smoke runtime (native ${{ matrix.arch }})
         if: matrix.variant == 'runtime'
