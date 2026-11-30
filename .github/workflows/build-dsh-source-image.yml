@@ -1,17 +1,17 @@
 name: Build DSH source image
 
-# 从上游源码(按 commit 固定)构建无桌面 DSH 镜像:amd64 与 arm64 在各自的原生 runner 上
-# 构建并做 smoke,再合并为多架构 tag。每个架构产出两个变体:
+# 从上游源码(按 commit 固定)构建无桌面 DSH 镜像。变体 × 架构共 4 个 job,各自在原生 runner 上
+# 独立构建、推送并做 smoke,最后合并为多架构 tag:
 #   runtime  纯净运行时                        dsh-source:<version>-<arch>
 #   bundle   预装 dsh-plugin-bundle(默认目标)  dsh-source:<version>-bundle-<arch>
+# 每个 job 只做一次构建:同一 job 内连做两次构建会因 runner 磁盘被 builder 阶段占满而立刻失败(run #21–#23)。
 #
 # 触发:
 #   - push 到 main,且改动 source-image/** 或本文件
 #   - workflow_dispatch(手动指定上游 commit 与镜像 tag)
 #
-# 产物(GHCR):
-#   ghcr.io/<owner>/<repo>/dsh-source:<version>[-bundle][-<arch>]
-# tag 可覆盖;设备侧部署请按 digest 固定。
+# 排障:匿名 API 读不到 job 日志,但能读 check-run annotations;构建失败时日志尾部会写成 ::error:: 注解,
+# 磁盘占用写成 ::notice:: 注解。GET /repos/<owner>/<repo>/check-runs/<job_id>/annotations
 
 on:
   push:
@@ -35,7 +35,7 @@ on:
         default: false
 
 permissions:
-  contents: write   # 失败日志推到 ci-logs 分支
+  contents: read
   packages: write
 
 concurrency:
@@ -66,24 +66,33 @@ jobs:
           echo "require_landlock=${IN_RL:-false}" >> "$GITHUB_OUTPUT"
 
   build:
-    name: build ${{ matrix.arch }}
+    name: build ${{ matrix.variant }} ${{ matrix.arch }}
     needs: plan
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { platform: linux/amd64, arch: amd64, runner: ubuntu-24.04 }
-          - { platform: linux/arm64, arch: arm64, runner: ubuntu-24.04-arm }
+          - { variant: runtime, platform: linux/amd64, arch: amd64, runner: ubuntu-24.04 }
+          - { variant: bundle, platform: linux/amd64, arch: amd64, runner: ubuntu-24.04 }
+          - { variant: runtime, platform: linux/arm64, arch: arm64, runner: ubuntu-24.04-arm }
+          - { variant: bundle, platform: linux/arm64, arch: arm64, runner: ubuntu-24.04-arm }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 150
     env:
       VERSION: ${{ needs.plan.outputs.version }}
+      PLATFORM: ${{ matrix.platform }}
+      ARCH: ${{ matrix.arch }}
+      TAG: ghcr.io/${{ github.repository }}/dsh-source:${{ needs.plan.outputs.version }}${{ matrix.variant == 'bundle' && '-bundle' || '' }}-${{ matrix.arch }}
     steps:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - name: Report disk
-        run: df -h / /var/lib/docker 2>/dev/null || df -h /
+      - name: Free disk space and report
+        run: |
+          sudo rm -rf /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/share/dotnet /usr/local/.ghcup 2>/dev/null || true
+          docker system prune -af >/dev/null 2>&1 || true
+          avail=$(df -h / | awk 'NR==2 {print $4}')
+          echo "::notice title=disk before build (${{ matrix.variant }} ${{ matrix.arch }})::/ available ${avail}"
 
       - name: Set up Buildx
         uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
@@ -95,74 +104,48 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build and push runtime (${{ matrix.arch }})
-        env:
-          PLATFORM: ${{ matrix.platform }}
-          ARCH: ${{ matrix.arch }}
+      - name: Build and push ${{ matrix.variant }} (${{ matrix.arch }})
         run: |
-          set -o pipefail
-          docker buildx build \
-            --target runtime --platform "$PLATFORM" --push --progress=plain \
-            --tag "${IMAGE}:${VERSION}-${ARCH}" \
+          log="build-${{ matrix.variant }}-${ARCH}.log"
+          if docker buildx build \
+            --target ${{ matrix.variant }} --platform "$PLATFORM" --push --progress=plain \
+            --tag "$TAG" \
             --build-arg "DSH_REF=${{ needs.plan.outputs.ref }}" --build-arg "DSH_VERSION=${VERSION}" \
-            --cache-from "type=gha,scope=${ARCH}" --cache-to "type=gha,mode=max,scope=${ARCH}" \
-            ./source-image 2>&1 | tee "build-runtime-${ARCH}.log"
-          df -h / /var/lib/docker 2>/dev/null || df -h /
+            --cache-from "type=gha,scope=${ARCH}-${{ matrix.variant }}" \
+            --cache-to "type=gha,mode=max,scope=${ARCH}-${{ matrix.variant }}" \
+            ./source-image 2>&1 | tee "$log"; then
+            status=0
+          else
+            status=$?
+          fi
+          avail=$(df -h / | awk 'NR==2 {print $4}')
+          echo "::notice title=disk after build (${{ matrix.variant }} ${{ matrix.arch }})::/ available ${avail}"
+          if [ "$status" -ne 0 ]; then
+            msg=$( { grep -vE '^#[0-9]+ (sha256|extracting|resolve|DONE|CACHED|transferring)' "$log" | grep -E 'ERROR|error|failed|No space|denied|not found' || true; } | tail -n 12 | tr '\n' ' ' | cut -c1-3000)
+            echo "::error title=buildx ${{ matrix.variant }} ${{ matrix.arch }} failed::${msg:-see job log}"
+            exit "$status"
+          fi
 
       - name: Smoke runtime (native ${{ matrix.arch }})
-        run: ./source-image/ci/smoke.sh "${{ env.IMAGE }}:${{ env.VERSION }}-${{ matrix.arch }}" "${{ env.VERSION }}" "${{ needs.plan.outputs.require_landlock }}"
-
-      # 不用 type=gha 缓存:runtime 层已在上一步进入同一 builder 的本地缓存;
-      # 从刚导出的 mode=max 巨型缓存再导入会让这一步在开始时即失败(run #21/#22)。
-      - name: Build and push bundle (${{ matrix.arch }})
-        env:
-          PLATFORM: ${{ matrix.platform }}
-          ARCH: ${{ matrix.arch }}
-        run: |
-          set -o pipefail
-          docker buildx build \
-            --target bundle --platform "$PLATFORM" --push --progress=plain \
-            --tag "${IMAGE}:${VERSION}-bundle-${ARCH}" \
-            --build-arg "DSH_REF=${{ needs.plan.outputs.ref }}" --build-arg "DSH_VERSION=${VERSION}" \
-            ./source-image 2>&1 | tee "build-bundle-${ARCH}.log"
-
-      - name: Publish failure log to ci-logs
-        if: failure()
-        env:
-          ARCH: ${{ matrix.arch }}
-        run: |
-          set -ux
-          wt=/tmp/ci-logs-wt
-          rm -rf "$wt"
-          git fetch --quiet origin ci-logs
-          git worktree add --quiet --detach "$wt" FETCH_HEAD
-          mkdir -p "$wt/${ARCH}"
-          for f in build-runtime-*.log build-bundle-*.log; do
-            [ -f "$f" ] || continue
-            tail -n 400 "$f" > "$wt/${ARCH}/${f%.log}.tail.log"
-            cp "$f" "$wt/${ARCH}/"
-          done
-          git -C "$wt" add -A
-          git -C "$wt" -c user.name="github-actions[bot]" -c user.email="github-actions[bot]@users.noreply.github.com" \
-            commit -q -m "ci log: run ${GITHUB_RUN_ID} ${ARCH}" || echo "nothing to commit"
-          git -C "$wt" push --quiet origin HEAD:refs/heads/ci-logs
+        if: matrix.variant == 'runtime'
+        run: ./source-image/ci/smoke.sh "$TAG" "${{ env.VERSION }}" "${{ needs.plan.outputs.require_landlock }}"
 
       - name: Smoke bundle (native ${{ matrix.arch }})
-        run: ./source-image/ci/smoke-bundle.sh "${{ env.IMAGE }}:${{ env.VERSION }}-bundle-${{ matrix.arch }}" "${{ env.VERSION }}"
+        if: matrix.variant == 'bundle'
+        run: ./source-image/ci/smoke-bundle.sh "$TAG" "${{ env.VERSION }}"
 
       - name: Summary
         if: always()
         run: |
           {
-            echo "### DSH source image: ${{ matrix.arch }}"
+            echo "### DSH source image: ${{ matrix.variant }} ${{ matrix.arch }}"
             echo ""
             echo "- upstream commit: \`${{ needs.plan.outputs.ref }}\`"
             echo "- platform: ${{ matrix.platform }} on ${{ matrix.runner }} (native)"
-            echo "- runtime: \`${{ env.IMAGE }}:${{ env.VERSION }}-${{ matrix.arch }}\`"
-            echo "- bundle: \`${{ env.IMAGE }}:${{ env.VERSION }}-bundle-${{ matrix.arch }}\`"
+            echo "- tag: \`${TAG}\`"
             echo ""
             echo '```'
-            docker buildx imagetools inspect "${{ env.IMAGE }}:${{ env.VERSION }}-bundle-${{ matrix.arch }}" 2>/dev/null | head -n 40 || true
+            docker buildx imagetools inspect "$TAG" 2>/dev/null | head -n 40 || true
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
 
