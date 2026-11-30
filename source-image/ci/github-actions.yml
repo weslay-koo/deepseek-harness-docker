@@ -187,7 +187,23 @@ jobs:
 
       - name: Merge
         run: |
-          docker buildx imagetools create --tag "${IMAGE}:${VERSION}" "${IMAGE}:${VERSION}-amd64" "${IMAGE}:${VERSION}-arm64"
-          docker buildx imagetools create --tag "${IMAGE}:${VERSION}-bundle" "${IMAGE}:${VERSION}-bundle-amd64" "${IMAGE}:${VERSION}-bundle-arm64"
-          docker buildx imagetools inspect "${IMAGE}:${VERSION}"
-          docker buildx imagetools inspect "${IMAGE}:${VERSION}-bundle"
+          # GHCR 推送后有传播延迟:先等四个单架构 tag 可见,再合并
+          for variant in "" "-bundle"; do
+            for arch in amd64 arm64; do
+              ref="${IMAGE}:${VERSION}${variant}-${arch}"
+              for _ in $(seq 1 36); do
+                if docker buildx imagetools inspect "$ref" >/dev/null 2>&1; then break; fi
+                sleep 5
+              done
+              docker buildx imagetools inspect "$ref" >/dev/null || { echo "::error title=merge::${ref} not visible on GHCR after 3 min"; exit 1; }
+              echo "visible: ${ref}"
+            done
+          done
+          if { docker buildx imagetools create --tag "${IMAGE}:${VERSION}" "${IMAGE}:${VERSION}-amd64" "${IMAGE}:${VERSION}-arm64" \
+               && docker buildx imagetools create --tag "${IMAGE}:${VERSION}-bundle" "${IMAGE}:${VERSION}-bundle-amd64" "${IMAGE}:${VERSION}-bundle-arm64"; } 2>&1 | tee merge.log; then
+            docker buildx imagetools inspect "${IMAGE}:${VERSION}"
+            docker buildx imagetools inspect "${IMAGE}:${VERSION}-bundle"
+          else
+            echo "::error title=merge failed::$(tail -n 12 merge.log | tr '\n' ' ' | cut -c1-2000)"
+            exit 1
+          fi

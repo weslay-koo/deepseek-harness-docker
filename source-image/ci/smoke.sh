@@ -14,6 +14,17 @@ cid="dsh-source-smoke-$$"
 
 cleanup() { docker rm -f "${cid}" >/dev/null 2>&1 || true; }
 trap cleanup EXIT INT TERM
+# 刚推送的镜像在 GHCR 上可能有传播延迟:带重试地拉取
+pull_with_retry() {
+  local attempt
+  for attempt in $(seq 1 24); do
+    if docker pull "${image}" >/dev/null 2>&1; then return 0; fi
+    sleep 5
+  done
+  docker pull "${image}" >/dev/null
+}
+pull_with_retry
+
 fail() { echo "::error::smoke: ${*}" >&2; exit 1; }
 step() { printf '\n== %s\n' "${*}"; }
 
