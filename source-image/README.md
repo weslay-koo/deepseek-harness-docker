@@ -172,6 +172,15 @@ docker run --privileged --rm tonistiigi/binfmt --uninstall arm64  # 用完撤销
 
 实测：同一段 CPU 循环，arm64 模拟 2636 ms，原生 189 ms，约 14 倍慢；`tsc` 属于 CPU 密集任务，按此估算整条构建 3–6 小时。binfmt 注册写在 `/proc`，重启后失效。
 
+## 产物在哪里
+
+构建成功后有两个产物，都不在仓库文件里：
+
+1. **Actions Artifacts**：打开对应的运行页面，底部 **Artifacts** 区域下载 `dsh-source-<tag>.tgz`，这是 `docker save` 出来的压缩镜像，保留 14 天。设备上 `gunzip -c dsh-source-<tag>.tgz | docker load` 即可。
+2. **GHCR**：`ghcr.io/<owner>/<repo>/dsh-source:<tag>`。包默认私有，在个人主页的 **Packages** 标签或仓库右侧 Packages 里能看到；设备上需要 `docker login ghcr.io` 或用 PAT 拉取。
+
+注意：仓库自带的 `CI` 工作流只做构建与测试，不产出镜像；它变绿不代表镜像已经生成。判断镜像是否成功，要看 `Build DSH source image (arm64)` 这个工作流，以及运行页面里是否出现 Artifacts。
+
 ## 验证
 
 

@@ -64,18 +64,44 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build and push
+      - name: Build image
         uses: docker/build-push-action@v6
         with:
           context: ./source-image
           platforms: linux/arm64
-          push: true
-          tags: ghcr.io/${{ github.repository }}/dsh-source:${{ inputs.image_tag || '0.2.3-alpha.2-arm64' }}
+          load: true
+          push: false
+          tags: dsh-source:${{ inputs.image_tag || '0.2.3-alpha.2-arm64' }}
           build-args: |
             DSH_REF=${{ inputs.dsh_ref || 'dsh-v0.2.3-alpha.2' }}
             WITH_BUILD_TOOLS=${{ inputs.with_build_tools || '1' }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      - name: Show image
+        run: docker image ls dsh-source
+
+      - name: Package image as artifact
+        run: |
+          set -eux
+          TAG="${{ inputs.image_tag || '0.2.3-alpha.2-arm64' }}"
+          docker save "dsh-source:${TAG}" | gzip -1 > "dsh-source-${TAG}.tgz"
+          ls -lh "dsh-source-${TAG}.tgz"
+
+      - name: Upload image artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dsh-source-${{ inputs.image_tag || '0.2.3-alpha.2-arm64' }}
+          path: dsh-source-*.tgz
+          retention-days: 14
+
+      - name: Push to GHCR
+        run: |
+          set -eux
+          TAG="${{ inputs.image_tag || '0.2.3-alpha.2-arm64' }}"
+          IMAGE="ghcr.io/${{ github.repository }}/dsh-source:${TAG}"
+          docker tag "dsh-source:${TAG}" "${IMAGE}"
+          docker push "${IMAGE}"
 
       - name: Summary
         run: |
