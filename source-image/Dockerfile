@@ -41,11 +41,14 @@ RUN --mount=type=cache,target=/pnpm-store \
 RUN pnpm run build
 
 # 就地裁掉 devDependencies,得到可复制的运行树。
+# 生产闭包不含 desktop 等开发依赖,它们对应的 patchedDependencies 会变成“未使用补丁”,
+# pnpm 默认按错误处理;上游的生产部署同样显式放行(allow-unused-patches)。
 # 不用 pnpm deploy:它在 Docker 分层文件系统上会对下层文件做硬链接(/src -> /out),
 # 触发 EXDEV;回退到 legacy deploy 后又因 allowBuilds 不随合成工程生效而报
 # ERR_PNPM_IGNORED_BUILDS。这里用标准 install 语义,两个问题都不存在。
 RUN set -eux; \
-    pnpm install --prod --frozen-lockfile --store-dir /pnpm-store; \
+    pnpm install --prod --frozen-lockfile --store-dir /pnpm-store \
+      --config.allow-unused-patches=true; \
     rm -rf /src/.git /src/benchmarks /src/website /src/snapshots; \
     test -f /src/apps/cli/lib/bin.js; \
     node /src/apps/cli/lib/bin.js --version

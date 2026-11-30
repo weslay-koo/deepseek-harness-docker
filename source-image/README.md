@@ -95,6 +95,8 @@ docker compose up -d
 1. **EXDEV**：Docker 分层文件系统下，`/src` 的文件来自只读下层，pnpm 尝试把它们硬链接到 `/out`，跨层硬链接不被允许；其它挂载组合（如 bind mount）也会触发同样的跨设备错误。
 2. **ERR_PNPM_IGNORED_BUILDS**：共享锁文件部署失败后会回退到 legacy deploy，而合成的部署工程不继承工作区的 `allowBuilds`，`@deepseek-ai/dsh-subprocess-local` 的安装脚本被视为未授权构建脚本，在 `strictDepBuilds` 下直接报错退出。
 
+改用标准安装语义后还遇到第三个问题：生产闭包不含 desktop 等开发依赖，它们对应的 `patchedDependencies` 变成「未使用补丁」，pnpm 默认按错误处理。上游的生产部署（Python SDK 运行时）同样显式加 `--config.allow-unused-patches=true`，这里照做。
+
 现在改用标准安装语义：构建完成后执行 `pnpm install --prod --frozen-lockfile` 就地裁剪 devDependencies，再把整棵运行树复制进镜像，入口指向 `/opt/dsh/apps/cli/lib/bin.js`。这条路径不涉及跨层硬链接，也完整继承 `allowBuilds`。
 
 ## 稳定构建路径
