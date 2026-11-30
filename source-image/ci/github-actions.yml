@@ -132,11 +132,25 @@ jobs:
 
       - name: Smoke runtime (native ${{ matrix.arch }})
         if: matrix.variant == 'runtime'
-        run: ./source-image/ci/smoke.sh "$TAG" "${{ env.VERSION }}" "${{ needs.plan.outputs.require_landlock }}"
+        run: |
+          if ./source-image/ci/smoke.sh "$TAG" "${{ env.VERSION }}" "${{ needs.plan.outputs.require_landlock }}" 2>&1 | tee smoke-runtime.log; then
+            echo "smoke passed"
+          else
+            status=$?
+            echo "::error title=smoke runtime ${{ matrix.arch }} failed (exit ${status})::$(tail -n 25 smoke-runtime.log | tr '\n' ' ' | cut -c1-3000)"
+            exit "$status"
+          fi
 
       - name: Smoke bundle (native ${{ matrix.arch }})
         if: matrix.variant == 'bundle'
-        run: ./source-image/ci/smoke-bundle.sh "$TAG" "${{ env.VERSION }}"
+        run: |
+          if ./source-image/ci/smoke-bundle.sh "$TAG" "${{ env.VERSION }}" 2>&1 | tee smoke-bundle.log; then
+            echo "smoke passed"
+          else
+            status=$?
+            echo "::error title=smoke bundle ${{ matrix.arch }} failed (exit ${status})::$(tail -n 25 smoke-bundle.log | tr '\n' ' ' | cut -c1-3000)"
+            exit "$status"
+          fi
 
       - name: Summary
         if: always()
