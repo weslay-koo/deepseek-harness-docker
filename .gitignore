@@ -15,3 +15,6 @@ compose.local.yaml
 skills/
 test/.npm-cache/
 test/
+
+# dsh-plugin-bundle 自带的 Skill 必须随镜像分发;上面的 skills/ 规则会误伤它
+!source-image/plugin-bundle/seed/skills/

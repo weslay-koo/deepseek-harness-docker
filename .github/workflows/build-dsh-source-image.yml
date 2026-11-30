@@ -42,6 +42,12 @@ concurrency:
   group: dsh-source-image
   cancel-in-progress: false
 
+# 显式 bash = `bash --noprofile --norc -eo pipefail {0}`:默认的 `bash -e {0}` 没有 pipefail,
+# `cmd | tee log` 会永远返回 0,把构建/推送/smoke 的失败全部吞掉(run #24–#31 的“成功”即由此而来)。
+defaults:
+  run:
+    shell: bash
+
 env:
   IMAGE: ghcr.io/${{ github.repository }}/dsh-source
 
