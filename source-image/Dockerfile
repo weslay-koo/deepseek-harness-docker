@@ -154,6 +154,7 @@ ARG PLUGIN_BUNDLE_VERSION=2026-12-01.6
 COPY plugins/dsh-plugin-bundle/ /opt/dsh-plugin-bundle/
 
 # 构建期安装需要访问 registry.npmjs.org。install.sh 设置 PNPM_HOME=/opt/pnpm,pnpm 会把 store 写到那里;
+# 运行期 store 由 seed-entrypoint.sh 对齐到 \$DSH_HOME/pnpm-store(否则 pnpm add 报 ERR_PNPM_UNEXPECTED_STORE);
 # 装完连同方案包源码、root 的缓存一起删掉,不进入镜像层。
 # install.sh 的非 0 退出码(含安全扫描命中)会让构建失败。
 RUN set -eux; \

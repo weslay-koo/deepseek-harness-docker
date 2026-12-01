@@ -137,6 +137,15 @@ code="$(curl --silent --output /dev/null --cookie "${jar}" --write-out '%{http_c
 [ "${code}" = "403" ] || fail "GET /todo/api with cross-site Origin: expected 403, got ${code}"
 echo "mounted (405 on GET), cross-site Origin rejected (403)"
 
+step "runtime pnpm add works in the seeded profile (UI plugin install path)"
+# 构建期 store 在 /opt/pnpm(已删),运行期 pnpm 的默认 store 在 $HOME 下;入口脚本必须把二者对齐到 $DSH_HOME/pnpm-store,
+# 否则 UI 装插件报 ERR_PNPM_UNEXPECTED_STORE(2026-12-01 实测)。
+docker exec "${cid}" sh -c 'grep -q "\"storeDir\": \"$DSH_HOME/pnpm-store/v11\"" "$DSH_HOME/profiles/web/node_modules/.modules.yaml" && test "$(cd "$DSH_HOME/profiles/web" && pnpm store path)" = "$DSH_HOME/pnpm-store/v11"' \
+  || fail "pnpm store is not aligned: $(docker exec "${cid}" sh -c 'cd "$DSH_HOME/profiles/web" && pnpm store path; grep -o "\"storeDir\": \"[^\"]*\"" node_modules/.modules.yaml' 2>&1 | tr '\n' ' ')"
+docker exec "${cid}" sh -c "cd \"\$DSH_HOME/profiles/web\" && pnpm add is-positive@1.0.0 --reporter=append-only 2>&1 | tail -n 3 && test -f node_modules/is-positive/package.json" \
+  || fail "pnpm add failed in the running container"
+echo "pnpm add succeeded in the running container"
+
 step "second start keeps the existing profile"
 docker rm -f "${cid}" >/dev/null
 port="$(start_container)"
