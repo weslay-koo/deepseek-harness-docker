@@ -40,9 +40,6 @@ got="$(timeout 120 docker run --rm "${image}" --version)"
 [ "${got}" = "${expected_version}" ] || fail "dsh --version: expected ${expected_version}, got '${got}'"
 echo "dsh ${got}"
 
-step "paper-reading PDF toolchain (python + pdfplumber)"
-docker exec "${cid}" sh -c 'python --version && python -c "import pdfplumber, pypdf"' \
-  || fail "python/pdfplumber missing: paper-reading PDF extraction would fail with spawn python ENOENT"
 step "pnpm usable by the runtime user"
 got="$(timeout 120 docker run --rm --entrypoint pnpm "${image}" --version)"
 [ "${got}" = "11.28.5" ] || fail "pnpm --version as node: expected 11.28.5, got '${got}'"
@@ -92,6 +89,9 @@ if grep -qE 'did not activate|pending \(waiting for service' <<<"${logs}"; then
 fi
 echo "no pending or failed plugin entries"
 
+step "paper-reading PDF toolchain (python + pdfplumber)"
+docker exec "${cid}" sh -c 'python --version && python -c "import pdfplumber, pypdf"' \
+  || fail "python/pdfplumber missing: paper-reading PDF extraction would fail with spawn python ENOENT"
 step "preset MCP rows are static and the panel survives enabling"
 docker exec "${cid}" sh -c 'test -x /opt/dsh-mcp/run' || fail "/opt/dsh-mcp/run wrapper missing"
 docker exec "${cid}" sh -c 'grep -q "command: /opt/dsh-mcp/run" "$DSH_HOME/profiles/web/cordis.patch.yml" && ! grep -vE "^[[:space:]]*#" "$DSH_HOME/profiles/web/cordis.patch.yml" | grep -qE ":[[:space:]]*!!js"' \
