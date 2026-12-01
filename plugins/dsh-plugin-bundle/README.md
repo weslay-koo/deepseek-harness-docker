@@ -191,4 +191,12 @@ REDACTED-PATHdsh_docker/dsh-docker.sh stop && REDACTED-PATHdsh_docker/dsh-docker
 # 然后在「MCP 服务器」面板分别打开 vivado / rea
 ```
 
+几条实测经验（2026-12-01，x86 本机接 REA）：
+
+- **容器以 uid 1000 运行，宿主机 `/root` 通常是 750，容器内无法遍历**——`/root` 下的后端要挂到别的路径（如 `/root/.dsh/mcp/rea → /mcp/rea`），命令与参数都写挂载后的路径。
+- REA 自带的 node 26 链接了 `libatomic.so.1`，镜像自 2026-12-01.4 起内置 `libatomic1`；旧镜像可把宿主机的 `/usr/lib64/libatomic.so.1` 只读挂到 `/usr/lib/x86_64-linux-gnu/libatomic.so.1`。
+- 列表里的「已连接」是追踪器初始态，以「测试连接」为准；接入成功时 REA 报 `tools: 263`。
+- `dsh-docker.sh` 会自动 source 同目录的 `dsh-mcp.env`（只放路径与参数），免去每次 export。
+- Vivado MCP 的 venv 是按宿主机 Python 建的，不能直接搬进容器，需在容器内另建 venv。
+
 arm64 设备（RK3568）通常没有这些工具，两行保持停用即可。新增 MCP 时追加同样的静态行 + 在 `seed-entrypoint.sh` 的 `render_mcp_env` 里加一个 `case` 分支，并把变量名登记到 `MANIFEST.json` 的 `mcp.servers`；不要把宿主机绝对路径写进 `seed/`（`scripts/scan-secrets.sh` 会拦截 `/root/.dsh`、`REDACTED-PATH`），也不要在预设里使用 `!!js`。

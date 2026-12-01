@@ -72,6 +72,7 @@ ARG DSH_VERSION
 ARG WITH_BUILD_TOOLS=0
 
 # 编码类 Agent 常用的最小工具集;需要编译时用 --build-arg WITH_BUILD_TOOLS=1。
+# libatomic1:Node 26 官方二进制(如 REA 自带的 node)链接了 libatomic.so.1,slim 基础镜像没有。
 RUN apt-get update \
     && apt-get install --yes --no-install-recommends \
       bash \
@@ -80,6 +81,7 @@ RUN apt-get update \
       git \
       jq \
       less \
+      libatomic1 \
       procps \
       python3 \
       ripgrep \
@@ -147,7 +149,7 @@ CMD ["web", "--patch", "/opt/dsh-web.cordis.patch.yml", "--no-open"]
 FROM runtime AS bundle
 
 USER root
-ARG PLUGIN_BUNDLE_VERSION=2026-12-01.3
+ARG PLUGIN_BUNDLE_VERSION=2026-12-01.4
 
 COPY plugins/dsh-plugin-bundle/ /opt/dsh-plugin-bundle/
 
