@@ -149,7 +149,7 @@ CMD ["web", "--patch", "/opt/dsh-web.cordis.patch.yml", "--no-open"]
 FROM runtime AS bundle
 
 USER root
-ARG PLUGIN_BUNDLE_VERSION=2026-12-01.6
+ARG PLUGIN_BUNDLE_VERSION=2026-12-01.7
 
 COPY plugins/dsh-plugin-bundle/ /opt/dsh-plugin-bundle/
 

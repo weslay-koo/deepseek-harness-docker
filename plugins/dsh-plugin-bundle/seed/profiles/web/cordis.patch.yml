@@ -19,6 +19,11 @@
     enabled: false
 - id: dsh-vision-proxy
   disabled: true
+- id: mnemon
+  config:
+    # 经 LAN/ZeroTier 地址访问时,允许在「记忆系统」里管理记忆(插件默认 read-only,远程只读)。
+    # DSH 的 Host 围栏已只放行 --trusted-host 声明的地址,这里与之保持一致;纯回环部署不需要这一行。
+    remoteAccess: trusted-host
 - id: paper-reading
   config:
     uiFontSize: 16px

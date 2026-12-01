@@ -143,6 +143,7 @@ sh scripts/scan-secrets.sh seed
 
 | 日期 | 文件 | 修改 | 原因 |
 |---|---|---|---|
+| 2026-12-01 | `seed/profiles/web/cordis.patch.yml` 新增 `- id: mnemon` 配置行 | `remoteAccess: trusted-host` | 经 LAN/ZeroTier 地址访问时「记忆系统」提示“远程访问为只读”，插件默认 `read-only`；设为 `trusted-host` 后受信地址可管理记忆（与 DSH 的 `--trusted-host` 围栏一致） |
 | 2026-12-01 | 移除 `mcp-vivado` 行，只保留 `mcp-rea` | 撤销为 Vivado 加的 `locales`/`locale-gen`，`render_mcp_env` 只处理 rea | 容器内无法直接驱动宿主机 Vivado（venv、locale、X11 库、host 网络都要补），且 2023.2 在容器网络命名空间里综合会 abort；用户决定移除 |
 | 2026-12-01 | `seed/profiles/web/cordis.patch.yml` 的 MCP 两行 + 新增 `mcp/dsh-mcp-run` | MCP 行改为**静态配置**（`command: /opt/dsh-mcp/run`，默认 `disabled: true`），真实命令与后端环境由 `seed-entrypoint.sh` 按 `DSH_MCP_*` 变量写成 `/tmp/dsh-mcp/<name>.env`，包装脚本读取后 exec | 原先用 `!!js` 表达式做环境变量门控；`dsh-mcp-status` 客户端在服务器启用后会直接渲染 `command/env`，遇到表达式对象（`{__jsExpr}`）触发 React #31，整个 main 槽位崩溃——「点了开启后 MCP 面板打不开」 |
 | 2026-12-01 | `seed/packages/dsh-paper-reading-0.1.30-patched.tgz`（替换 0.1.29） | `trustedHosts` 为空时读取环境变量 `DSH_PAPER_READING_TRUSTED_HOSTS`，预设里不再写 `!!js` | 同一类风险：插件配置视图若直接渲染表达式对象也会崩 |
