@@ -22,6 +22,9 @@
 - id: paper-reading
   config:
     uiFontSize: 16px
+    # 论文阅读 API 默认只接受回环请求;经局域网地址访问时要显式放行(该 API 会执行网络抓取并可能启动 agent 会话)。
+    # 默认与启动脚本公布的地址一致(用 DSH_PAPER_READING_TRUSTED_HOSTS 覆盖,逗号分隔;留空 = 仅回环)。
+    trustedHosts: !!js "(process.env.DSH_PAPER_READING_TRUSTED_HOSTS ?? '').split(',').map((s) => s.trim()).filter(Boolean)"
     hiddenSessionPrefixes:
       - 'mnemon-'
 

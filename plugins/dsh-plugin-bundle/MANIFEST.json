@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "name": "dsh-plugin-bundle",
-  "version": "2026-12-01.1",
+  "version": "2026-12-01.2",
   "description": "DSH 插件 + Skill + 安装命令打包，供其他程序构建 Docker 镜像时非交互安装。",
   "dsh": {
     "runtime": ">=0.2.3",
@@ -65,9 +65,18 @@
   "localPlugins": [
     {
       "name": "dsh-paper-reading",
-      "spec": "file:../../packages/dsh-paper-reading-0.1.28-patched.tgz",
-      "file": "seed/packages/dsh-paper-reading-0.1.28-patched.tgz",
-      "sha256": "de1bb5a9ca8419eb1b95d2a09975f7ae8fa8acb5051e95d658764710e2f945c4"
+      "spec": "file:../../packages/dsh-paper-reading-0.1.29-patched.tgz",
+      "file": "seed/packages/dsh-paper-reading-0.1.29-patched.tgz",
+      "sha256": "d6c94739b9dcaa0771c8d80036ea6d491f0bcfeff49000d2f4a2c5dda96c9f16",
+      "patched": {
+        "version": "0.1.29",
+        "date": "2026-12-01",
+        "changes": [
+          "lib/loopback.js: createRequestFence(trustedHosts) — accept loopback requests OR a Host authority listed in the new trustedHosts config; same-origin markers still enforced (default [] keeps loopback-only behavior)",
+          "lib/routes.js + index.js: Config.trustedHosts: string[] (default []) passed to makeRoutes",
+          "client.js: close the center-column takeover when a DSH nav button (插件/自动化任务/…) is clicked; do not show 加载中… alongside a load error"
+        ]
+      }
     },
     {
       "name": "dsh-todo-panel",
@@ -164,5 +173,8 @@
     "location": "plugins/dsh-plugin-bundle",
     "buildContext": "repository root",
     "dockerfile": "source-image/Dockerfile"
+  },
+  "presetEnv": {
+    "DSH_PAPER_READING_TRUSTED_HOSTS": "comma-separated authorities allowed to call the paper-reading API (dsh-docker.sh defaults it to the published address)"
   }
 }

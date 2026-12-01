@@ -143,9 +143,12 @@ sh scripts/scan-secrets.sh seed
 
 | 日期 | 文件 | 修改 | 原因 |
 |---|---|---|---|
+| 2026-12-01 | `seed/packages/dsh-paper-reading-0.1.29-patched.tgz`（替换 0.1.28） | 新增 `trustedHosts` 配置与 `createRequestFence`；客户端点击 DSH 导航时收起接管面板；报错后不再显示「加载中…」 | 其 API 原本只接受回环请求，经局域网地址访问时报 `forbidden: loopback-only`；且面板打开后会盖住中栏，点「插件」等导航看似「打不开」 |
 | 2026-11-30 | `seed/packages/dsh-todo-panel-0.2.1.tgz` | `lib/index.js`：`inject` 的 `webRuntime` 改为 `webStartup`；`ctx.webRuntime?.trustedHosts` 改为 `ctx.webStartup?.trustedHosts`；包版本改为 `0.2.1` | 上游升级指南（v0.2.1-alpha.1）说明 Web profile 不再提供 `webRuntime` 服务，注入它的插件会一直 pending；未打补丁时实测 `todo-panel (dsh-todo-panel): pending (waiting for service: webRuntime)`，补丁后 15 个 bundle 全部激活 |
 
-`MANIFEST.json` 已同步新的 sha256（`3844282c…`）。
+`MANIFEST.json` 已同步新的 sha256（todo-panel `3844282c…`，paper-reading `d6c94739…`）。
+
+论文阅读的放行地址由 `DSH_PAPER_READING_TRUSTED_HOSTS` 控制（逗号分隔的 `host[:port]`），未设置时仅回环可用；`dsh-docker.sh` 默认把它设为公布的地址。该 API 会执行网络抓取并可能启动 agent 会话，只为你信任的地址放行。
 
 ## 8. 在仓库中的位置与 MCP
 
