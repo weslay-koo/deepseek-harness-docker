@@ -181,6 +181,10 @@ firewall_close() {
 # 网络模式:bridge(默认,发布 BIND_IP:PORT)或 host(DSH_NETWORK=host)。
 # host 模式用于 Vivado:2023.2 的 WebTalk 主机信息采集在容器网络命名空间里会 abort(glibc realloc 非法指针),
 # 只有 host 网络下综合才能跑通。host 模式下中继按接口名只绑定 BIND_IP 所在网卡,不暴露其他地址。
+# 归属护栏:容器标签记录它由哪个数据目录管理,避免误删/误用同名的其他实例(2026-12-01 实测曾误删生产容器)
+label_matches() {
+	[[ $(docker inspect -f '{{index .Config.Labels "dsh-docker.data-dir"}}' "$NAME" 2>/dev/null) == "$DIR" ]]
+}
 NET_ARGS=()
 net_args() {
 	if [[ "${DSH_NETWORK:-bridge}" == host && $TUNNEL -eq 0 ]]; then
@@ -199,7 +203,7 @@ launch() {
 	# DSH 在容器内只监听 127.0.0.1:3080，由入口脚本的中继在容器网卡上转发；
 	# 非回环地址访问必须声明 --public-url 与 --trusted-host，否则 Host 围栏返回 403。
 	docker run -d --name "$NAME" \
-		--restart unless-stopped \
+		--restart unless-stopped --label "dsh-docker.data-dir=$DIR" \
 		"${NET_ARGS[@]}" \
 		--mount type=bind,src="$HOME_DIR",dst=/home/node/.dsh \
 		--mount type=bind,src="$WS_DIR",dst=/workspace \
@@ -284,6 +288,9 @@ print_access() {
 
 # ------------------------------------------------------------------ 子命令 ---
 cmd_start() {
+	if [[ $(docker container inspect -f '{{.State.Status}}' "$NAME" 2>/dev/null || true) != "" ]] && ! label_matches && [[ ${DSH_FORCE:-0} != 1 ]]; then
+		die "存在同名容器 $NAME，但它不是由本目录（$DIR）启动的；确认后用 DSH_FORCE=1 覆盖"
+	fi
 	trap cleanup EXIT INT TERM HUP
 	ensure_dirs
 	preflight
@@ -296,6 +303,9 @@ cmd_start() {
 }
 
 cmd_stop() {
+	if [[ $(docker container inspect -f '{{.State.Status}}' "$NAME" 2>/dev/null || true) != "" ]] && ! label_matches && [[ ${DSH_FORCE:-0} != 1 ]]; then
+		die "容器 $NAME 不是由本目录（$DIR）启动的，拒绝删除；确认后用 DSH_FORCE=1 $0 stop"
+	fi
 	if ! docker container inspect "$NAME" >/dev/null 2>&1 && [[ ! -f $URLFILE && ! -f $FWFLAG ]]; then
 		say "未在运行"
 		return 0
