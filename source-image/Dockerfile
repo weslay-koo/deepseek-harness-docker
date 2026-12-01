@@ -140,14 +140,14 @@ CMD ["web", "--patch", "/opt/dsh-web.cordis.patch.yml", "--no-open"]
 
 # ---------------------------------------------------------------------------
 # bundle 变体(默认目标):在运行时镜像之上预装仓库 plugins/dsh-plugin-bundle/ 里的预设
-# (11 个 npm 插件、2 个本地 tar 插件、1 个 Skill、2 个按环境变量启用的 MCP 定义)。首次启动时由
+# (11 个 npm 插件、2 个本地 tar 插件、1 个 Skill、2 个默认停用的 MCP 定义 + 启动包装脚本)。首次启动时由
 # /usr/local/bin/dsh-seeding-entrypoint 把 /opt/dsh-plugins 播种到 DSH_HOME;
 # 已有 profile 则不动,用户自己的模型配置与会话不会被覆盖。
 # 只需要纯净运行时时用 --target runtime。
 FROM runtime AS bundle
 
 USER root
-ARG PLUGIN_BUNDLE_VERSION=2026-12-01.2
+ARG PLUGIN_BUNDLE_VERSION=2026-12-01.3
 
 COPY plugins/dsh-plugin-bundle/ /opt/dsh-plugin-bundle/
 
@@ -162,8 +162,9 @@ RUN set -eux; \
     test -f /opt/dsh-plugins/profiles/web/node_modules/dsh-todo-panel/package.json; \
     test -f /opt/dsh-plugins/skills/tech-doc-style-chinese/SKILL.md
 
+COPY plugins/dsh-plugin-bundle/mcp/dsh-mcp-run /opt/dsh-mcp/run
 COPY source-image/seed-entrypoint.sh /usr/local/bin/dsh-seeding-entrypoint
-RUN chmod 0755 /usr/local/bin/dsh-seeding-entrypoint
+RUN chmod 0755 /usr/local/bin/dsh-seeding-entrypoint /opt/dsh-mcp/run
 
 LABEL io.dsh.plugin-bundle="dsh-plugin-bundle ${PLUGIN_BUNDLE_VERSION}" \
       org.opencontainers.image.description="DeepSeek Harness (source build) with the dsh-plugin-bundle plugins and skill seeded into DSH_HOME on first start; no browser desktop"

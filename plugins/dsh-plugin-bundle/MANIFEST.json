@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "name": "dsh-plugin-bundle",
-  "version": "2026-12-01.2",
+  "version": "2026-12-01.3",
   "description": "DSH 插件 + Skill + 安装命令打包，供其他程序构建 Docker 镜像时非交互安装。",
   "dsh": {
     "runtime": ">=0.2.3",
@@ -65,16 +65,17 @@
   "localPlugins": [
     {
       "name": "dsh-paper-reading",
-      "spec": "file:../../packages/dsh-paper-reading-0.1.29-patched.tgz",
-      "file": "seed/packages/dsh-paper-reading-0.1.29-patched.tgz",
-      "sha256": "d6c94739b9dcaa0771c8d80036ea6d491f0bcfeff49000d2f4a2c5dda96c9f16",
+      "spec": "file:../../packages/dsh-paper-reading-0.1.30-patched.tgz",
+      "file": "seed/packages/dsh-paper-reading-0.1.30-patched.tgz",
+      "sha256": "2cda34324836563c20239549b8531913f5c92caf24785b03a6ab2c0e6372dae9",
       "patched": {
-        "version": "0.1.29",
+        "version": "0.1.30",
         "date": "2026-12-01",
         "changes": [
           "lib/loopback.js: createRequestFence(trustedHosts) — accept loopback requests OR a Host authority listed in the new trustedHosts config; same-origin markers still enforced (default [] keeps loopback-only behavior)",
           "lib/routes.js + index.js: Config.trustedHosts: string[] (default []) passed to makeRoutes",
-          "client.js: close the center-column takeover when a DSH nav button (插件/自动化任务/…) is clicked; do not show 加载中… alongside a load error"
+          "client.js: close the center-column takeover when a DSH nav button (插件/自动化任务/…) is clicked; do not show 加载中… alongside a load error",
+          "index.js: trustedHosts falls back to the DSH_PAPER_READING_TRUSTED_HOSTS env var when the config list is empty, so the preset profile carries no !!js expression"
         ]
       }
     },
@@ -143,12 +144,16 @@
   },
   "mcp": {
     "transport": "stdio",
-    "note": "定义随镜像预置，按环境变量启用；后端（Vivado、Ghidra/JDK 等）是宿主机专有工具，运行时按原路径挂载。未设置变量时禁用。",
+    "rows": [
+      "mcp-vivado",
+      "mcp-rea"
+    ],
+    "defaultState": "disabled",
+    "note": "静态配置,不含 !!js 表达式(dsh-mcp-status 客户端直接渲染 command/env,表达式对象会让面板崩溃)。command 固定为包装脚本 /opt/dsh-mcp/run,真实命令与后端环境由 seed-entrypoint.sh 按 DSH_MCP_* 变量写成 /tmp/dsh-mcp/<name>.env;在「MCP 服务器」面板用开关启用。",
     "servers": [
       {
         "id": "mcp-vivado",
         "serverName": "vivado",
-        "enableWhen": "DSH_MCP_VIVADO_COMMAND is set",
         "env": [
           "DSH_MCP_VIVADO_COMMAND",
           "DSH_MCP_VIVADO_ARGS (default '-m vivado_mcp')",
@@ -159,10 +164,9 @@
       {
         "id": "mcp-rea",
         "serverName": "rea",
-        "enableWhen": "DSH_MCP_REA_COMMAND is set",
         "env": [
           "DSH_MCP_REA_COMMAND",
-          "DSH_MCP_REA_ARGS (default: script path + 'mcp')",
+          "DSH_MCP_REA_ARGS (script path + 'mcp')",
           "GHIDRA_INSTALL_DIR",
           "JAVA_HOME"
         ]

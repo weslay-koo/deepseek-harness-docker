@@ -22,37 +22,34 @@
 - id: paper-reading
   config:
     uiFontSize: 16px
-    # 论文阅读 API 默认只接受回环请求;经局域网地址访问时要显式放行(该 API 会执行网络抓取并可能启动 agent 会话)。
-    # 默认与启动脚本公布的地址一致(用 DSH_PAPER_READING_TRUSTED_HOSTS 覆盖,逗号分隔;留空 = 仅回环)。
-    trustedHosts: !!js "(process.env.DSH_PAPER_READING_TRUSTED_HOSTS ?? '').split(',').map((s) => s.trim()).filter(Boolean)"
+    # trustedHosts 不在这里写:插件(0.1.30 起)在 trustedHosts 为空时读取环境变量 DSH_PAPER_READING_TRUSTED_HOSTS。
     hiddenSessionPrefixes:
       - 'mnemon-'
 
-# MCP 定义（按环境变量启用）。后端是宿主机上的专有工具（Vivado、Ghidra 等），不进镜像；
-# 运行时把工具目录按原路径挂进容器并设置对应变量，这一行才会启用。未设置时禁用；
-# failOnStartupError: false 保证后端缺失也不会拖垮 DSH 启动。
+# MCP 定义。两行都是静态配置,不带 !!js 表达式:dsh-mcp-status 等客户端会直接渲染 command/env,
+# 表达式对象({__jsExpr})会让整个面板崩溃。真实命令与环境由入口脚本在容器启动时写成
+# /tmp/dsh-mcp/<name>.env,包装脚本 /opt/dsh-mcp-run 读取后 exec;后端未配置时以明确信息退出。
+# 默认停用:在「MCP 服务器」面板用开关启用(需先为容器设置 DSH_MCP_VIVADO_COMMAND 等,见 README 第 8 节)。
 - insert:
     - id: mcp-vivado
       name: "@deepseek-ai/dsh-mcp-client"
-      disabled: !!js "process.env.DSH_MCP_VIVADO_COMMAND === undefined"
+      disabled: true
       config:
         serverName: vivado
         transport: stdio
-        command: !!js "process.env.DSH_MCP_VIVADO_COMMAND ?? ''"
-        args: !!js "(process.env.DSH_MCP_VIVADO_ARGS ?? '-m vivado_mcp').split(' ').filter(Boolean)"
-        env: !!js "({ VIVADO_PATH: process.env.VIVADO_PATH ?? '', VIVADO_MCP_LOG_DIR: process.env.DSH_MCP_VIVADO_LOG_DIR ?? '/tmp/vivado-mcp-logs' })"
+        command: /opt/dsh-mcp/run
+        args: ["vivado"]
         startupTimeoutMs: 180000
         toolCallTimeoutMs: 1800000
         failOnStartupError: false
     - id: mcp-rea
       name: "@deepseek-ai/dsh-mcp-client"
-      disabled: !!js "process.env.DSH_MCP_REA_COMMAND === undefined"
+      disabled: true
       config:
         serverName: rea
         transport: stdio
-        command: !!js "process.env.DSH_MCP_REA_COMMAND ?? ''"
-        args: !!js "(process.env.DSH_MCP_REA_ARGS ?? '').split(' ').filter(Boolean)"
-        env: !!js "({ GHIDRA_INSTALL_DIR: process.env.GHIDRA_INSTALL_DIR ?? '', JAVA_HOME: process.env.JAVA_HOME ?? '' })"
+        command: /opt/dsh-mcp/run
+        args: ["rea"]
         startupTimeoutMs: 180000
         toolCallTimeoutMs: 600000
         toolLoading: on-demand

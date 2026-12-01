@@ -12,7 +12,7 @@
     "dsh-context": "0.87.1",
     "dsh-mcp-status": "0.3.0",
     "dsh-mnemon": "0.5.54",
-    "dsh-paper-reading": "file:../../packages/dsh-paper-reading-0.1.29-patched.tgz",
+    "dsh-paper-reading": "file:../../packages/dsh-paper-reading-0.1.30-patched.tgz",
     "dsh-todo-panel": "file:../../packages/dsh-todo-panel-0.2.1.tgz",
     "dsh-vision-proxy": "0.4.1"
   },
