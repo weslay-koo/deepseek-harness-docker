@@ -24,9 +24,18 @@ if grep -rIqE $EX '(sk-[A-Za-z0-9]{16,}|ghp_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16})' 
 fi
 
 # ③ 主机路径 / 账号标识
-if grep -rIqE $EX '(REDACTED-PATH|/root/\.dsh|REDACTED-GW\.com|REDACTED-ID)' "$TARGET" 2>/dev/null; then
-  report "发现主机路径或账号标识（/home/git、/root/.dsh、特定网关、账号名）"
-  grep -rInE $EX '(REDACTED-PATH|/root/\.dsh|REDACTED-GW\.com|REDACTED-ID)' "$TARGET" 2>/dev/null | head -5
+# 通用规则只放与具体主机无关的模式(本机 DSH 桌面版目录、私钥目录)。
+# 每台主机自己的路径/网关域名/账号标识写进同目录的 scan-secrets.local(每行一个扩展正则,
+# 已被 .gitignore 忽略,不要提交),扫描时自动并入;本仓库不应出现任何主机专属标识。
+LOCAL_RULES="$(dirname "$0")/scan-secrets.local"
+HOST_MARKERS='(/root/\.dsh|\.ssh/)'
+if [ -f "$LOCAL_RULES" ]; then
+  extra=$(grep -vE '^\s*(#|$)' "$LOCAL_RULES" | paste -sd'|' -)
+  [ -n "$extra" ] && HOST_MARKERS="(${HOST_MARKERS#(}|${extra})"
+fi
+if grep -rIqE $EX "$HOST_MARKERS" "$TARGET" 2>/dev/null; then
+  report "发现主机路径或账号标识(规则: 通用 + ${LOCAL_RULES})"
+  grep -rInE $EX "$HOST_MARKERS" "$TARGET" 2>/dev/null | head -5
 fi
 
 # ④ 明文 key（只看配置文件，且要求 apiKey 后有值）

@@ -108,7 +108,7 @@ CMD ["web","--patch","/opt/dsh-web.cordis.patch.yml","--no-open"]
 |---|---|
 | 凭据文件 | `.credentials.yaml` / `.env` / `id_rsa` / `id_ed25519` 等 |
 | 密钥形态 | `sk-…`、`apiKey = …`、`ghp_…` |
-| 主机痕迹 | `REDACTED-PATH`、`/root/.dsh`、特定网关域名、账号标识 |
+| 主机痕迹 | 通用规则 + 本机 `scan-secrets.local` 里登记的路径、网关域名、账号标识 |
 | 明文配置 | `apiKey:`（只允许 `apiKeyEnv:` 引用名） |
 
 **发布前建议**：把 `echo "$TOKEN" | docker login` 等步骤放在 CI secrets 里，模型 Key 用运行期环境变量注入，不要写进镜像层。
@@ -173,19 +173,19 @@ sh scripts/scan-secrets.sh seed
 
 ```bash
 # 写进 dsh-docker.sh 同目录的 dsh-mcp.env(脚本会自动 source),只放路径与参数
-DSH_MCP_REA_COMMAND=/mcp/rea/node/bin/node        # 宿主机 /root/.dsh/mcp/rea 挂到 /mcp/rea(/root 在容器内不可遍历)
-DSH_MCP_REA_ARGS='/mcp/rea/node_modules/rea-agents/scripts/rea.mjs mcp'
-GHIDRA_INSTALL_DIR=/opt/ghidra_12.2_PUBLIC
-JAVA_HOME=/usr/lib/jvm/java-25-openjdk
-DSH_EXTRA_MOUNTS='/root/.dsh/mcp/rea:/mcp/rea:ro /opt/ghidra_12.2_PUBLIC:/opt/ghidra_12.2_PUBLIC:ro /usr/lib/jvm/java-25-openjdk:/usr/lib/jvm/java-25-openjdk:ro'
+DSH_MCP_REA_COMMAND=/mnt/rea/node/bin/node        # 宿主机 <REA 目录> 挂到 /mnt/rea(/root 在容器内不可遍历,换个挂载点)
+DSH_MCP_REA_ARGS='/mnt/rea/node_modules/rea-agents/scripts/rea.mjs mcp'
+GHIDRA_INSTALL_DIR=<宿主机 Ghidra 目录,按原路径只读挂载>
+JAVA_HOME=<宿主机 JDK 目录,按原路径只读挂载>
+DSH_EXTRA_MOUNTS='<REA 目录>:/mnt/rea:ro <Ghidra 目录>:<同路径>:ro <JDK 目录>:<同路径>:ro'
 # ./dsh-docker.sh stop && ./dsh-docker.sh start,然后在「MCP 服务器」面板打开 rea;「测试连接」应报 tools: 263
 ```
 
 几条实测经验（2026-12-01，x86 本机接 REA）：
 
-- **容器以 uid 1000 运行，宿主机 `/root` 通常是 750，容器内无法遍历**——`/root` 下的后端要挂到别的路径（如 `/root/.dsh/mcp/rea → /mcp/rea`），命令与参数都写挂载后的路径。
+- **容器以 uid 1000 运行，宿主机 `/root` 通常是 750，容器内无法遍历**——`/root` 下的后端要挂到别的路径（如 `/mnt/rea`），命令与参数都写挂载后的路径。
 - REA 自带的 node 26 链接了 `libatomic.so.1`，镜像自 2026-12-01.4 起内置 `libatomic1`；旧镜像可把宿主机的 `/usr/lib64/libatomic.so.1` 只读挂到 `/usr/lib/x86_64-linux-gnu/libatomic.so.1`。
 - 列表里的「已连接」是追踪器初始态，以「测试连接」为准；接入成功时 REA 报 `tools: 263`。
 - arm64 设备（RK3568）通常没有这些工具，保持停用即可。
 
-新增 MCP 时追加同样的静态行 + 在 `seed-entrypoint.sh` 的 `render_mcp_env` 里加一个 `case` 分支，并把变量名登记到 `MANIFEST.json` 的 `mcp.servers`；不要把宿主机绝对路径写进 `seed/`（`scripts/scan-secrets.sh` 会拦截 `/root/.dsh`、`REDACTED-PATH`），也不要在预设里使用 `!!js`。
+新增 MCP 时追加同样的静态行 + 在 `seed-entrypoint.sh` 的 `render_mcp_env` 里加一个 `case` 分支，并把变量名登记到 `MANIFEST.json` 的 `mcp.servers`；不要把宿主机绝对路径写进 `seed/`（`scripts/scan-secrets.sh` 会按通用规则与各主机自己的 `scan-secrets.local` 拦截），也不要在预设里使用 `!!js`。
