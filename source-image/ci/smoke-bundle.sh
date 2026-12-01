@@ -40,6 +40,9 @@ got="$(timeout 120 docker run --rm "${image}" --version)"
 [ "${got}" = "${expected_version}" ] || fail "dsh --version: expected ${expected_version}, got '${got}'"
 echo "dsh ${got}"
 
+step "paper-reading PDF toolchain (python + pdfplumber)"
+docker exec "${cid}" sh -c 'python --version && python -c "import pdfplumber, pypdf"' \
+  || fail "python/pdfplumber missing: paper-reading PDF extraction would fail with spawn python ENOENT"
 step "pnpm usable by the runtime user"
 got="$(timeout 120 docker run --rm --entrypoint pnpm "${image}" --version)"
 [ "${got}" = "11.28.5" ] || fail "pnpm --version as node: expected 11.28.5, got '${got}'"

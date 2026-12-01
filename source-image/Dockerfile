@@ -73,6 +73,9 @@ ARG WITH_BUILD_TOOLS=0
 
 # 编码类 Agent 常用的最小工具集;需要编译时用 --build-arg WITH_BUILD_TOOLS=1。
 # libatomic1:Node 26 官方二进制(如 REA 自带的 node)链接了 libatomic.so.1,slim 基础镜像没有。
+# 论文阅读插件的 PDF 提取:它 spawn 的是 `python`(不是 python3),并 import pdfplumber。其 postinstall 的
+# `python -m pip install … || true` 在镜像里会静默失败(此前既无 python 也无 pip),trixie 仓库也没有 pdfplumber,
+# 所以这里显式安装 python-is-python3 + python3-pip,并用 pip 把 pdfplumber/pypdf 装到系统 site(PEP 668 需要 --break-system-packages)。
 RUN apt-get update \
     && apt-get install --yes --no-install-recommends \
       bash \
@@ -84,6 +87,8 @@ RUN apt-get update \
       libatomic1 \
       procps \
       python3 \
+      python-is-python3 \
+      python3-pip \
       ripgrep \
       rsync \
       tini \
@@ -93,6 +98,8 @@ RUN apt-get update \
     && if [ "${WITH_BUILD_TOOLS}" = "1" ]; then \
          apt-get install --yes --no-install-recommends build-essential; \
        fi \
+    && pip install --break-system-packages --no-cache-dir pdfplumber pypdf \
+    && python -c 'import pdfplumber, pypdf; print("pdfplumber", pdfplumber.__version__)' \
     && rm -rf /var/lib/apt/lists/*
 
 # Creator 模式与 `dsh plugin add` 通过 pnpm 管理插件;核心镜像自带,
@@ -149,7 +156,7 @@ CMD ["web", "--patch", "/opt/dsh-web.cordis.patch.yml", "--no-open"]
 FROM runtime AS bundle
 
 USER root
-ARG PLUGIN_BUNDLE_VERSION=2026-12-01.7
+ARG PLUGIN_BUNDLE_VERSION=2026-12-01.8
 
 COPY plugins/dsh-plugin-bundle/ /opt/dsh-plugin-bundle/
 

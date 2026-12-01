@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "name": "dsh-plugin-bundle",
-  "version": "2026-12-01.7",
+  "version": "2026-12-01.8",
   "description": "DSH 插件 + Skill + 安装命令打包，供其他程序构建 Docker 镜像时非交互安装。",
   "dsh": {
     "runtime": ">=0.2.3",
@@ -172,5 +172,8 @@
   },
   "notes": {
     "mnemon": "dsh-mnemon 核心行(id: mnemon)remoteAccess: trusted-host —— 远程(受信地址)可管理记忆"
+  },
+  "runtimeDependencies": {
+    "paper-reading PDF extraction": "python-is-python3 + python3-pip (apt) and pdfplumber/pypdf via pip into the system site; the plugin spawns `python` and imports pdfplumber"
   }
 }
