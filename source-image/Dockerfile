@@ -142,14 +142,14 @@ CMD ["web", "--patch", "/opt/dsh-web.cordis.patch.yml", "--no-open"]
 
 # ---------------------------------------------------------------------------
 # bundle 变体(默认目标):在运行时镜像之上预装仓库 plugins/dsh-plugin-bundle/ 里的预设
-# (11 个 npm 插件、2 个本地 tar 插件、1 个 Skill、2 个默认停用的 MCP 定义 + 启动包装脚本)。首次启动时由
+# (11 个 npm 插件、2 个本地 tar 插件、1 个 Skill、1 个默认停用的 MCP 定义(rea) + 启动包装脚本)。首次启动时由
 # /usr/local/bin/dsh-seeding-entrypoint 把 /opt/dsh-plugins 播种到 DSH_HOME;
 # 已有 profile 则不动,用户自己的模型配置与会话不会被覆盖。
 # 只需要纯净运行时时用 --target runtime。
 FROM runtime AS bundle
 
 USER root
-ARG PLUGIN_BUNDLE_VERSION=2026-12-01.4
+ARG PLUGIN_BUNDLE_VERSION=2026-12-01.6
 
 COPY plugins/dsh-plugin-bundle/ /opt/dsh-plugin-bundle/
 

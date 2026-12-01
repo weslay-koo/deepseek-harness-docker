@@ -100,24 +100,24 @@ code="$(curl --silent --output /dev/null --cookie-jar "${mcp_jar}" --write-out '
 [ "${code}" = "303" ] || fail "token exchange returned ${code}"
 servers="$(mcp_get)"
 mcp_check() { python3 -c "$1" <<<"${servers}" || fail "$2"; }
-grep -q '"id":"mcp-vivado"' <<<"${servers}" || fail "mcp-vivado row missing from /servers: $(head -c 200 <<<"${servers}")"
+grep -q '"id":"mcp-rea"' <<<"${servers}" || fail "mcp-rea row missing from /servers: $(head -c 200 <<<"${servers}")"
 mcp_check 'import json,sys
 d=json.loads(sys.stdin.read()); rows={s["id"]:s for s in d.get("servers",[])}
 assert d.get("ok") is True, d
-for i in ("mcp-vivado","mcp-rea"):
-    s=rows[i]; assert s["disabled"] is True and isinstance(s.get("target"),str), s' "both preset MCP rows must start disabled with a string target"
-echo "both rows disabled, target is a string"
+for i in ("mcp-rea",):
+    s=rows[i]; assert s["disabled"] is True and isinstance(s.get("target"),str), s' "the preset MCP row must start disabled with a string target"
+echo "preset row disabled, target is a string"
 # 面板开关 = 用户操作:启用后 /servers 必须仍然可用,且 command 是普通字符串(不能是 {__jsExpr} 对象)
-mcp_post toggle '{"id":"mcp-vivado","enabled":true}' | grep -q '"ok":true' || fail "toggle(mcp-vivado, enabled) failed"
+mcp_post toggle '{"id":"mcp-rea","enabled":true}' | grep -q '"ok":true' || fail "toggle(mcp-rea, enabled) failed"
 sleep 6
 servers="$(mcp_get)"
 mcp_check 'import json,sys
 d=json.loads(sys.stdin.read()); rows={s["id"]:s for s in d.get("servers",[])}
-s=rows["mcp-vivado"]; assert s["disabled"] is False, s
+s=rows["mcp-rea"]; assert s["disabled"] is False, s
 assert s["detail"]["command"]=="/opt/dsh-mcp/run", s["detail"]
 assert isinstance(s.get("target"),str) and "[object Object]" not in s["target"], s["target"]
-print("enabled:", s["state"], "| reason:", str(s.get("reason",""))[:120])' "after enabling mcp-vivado the servers API must stay healthy with plain config"
-mcp_post toggle '{"id":"mcp-vivado","enabled":false}' | grep -q '"ok":true' || fail "toggle(mcp-vivado, disabled) failed"
+print("enabled:", s["state"], "| reason:", str(s.get("reason",""))[:120])' "after enabling mcp-rea the servers API must stay healthy with plain config"
+mcp_post toggle '{"id":"mcp-rea","enabled":false}' | grep -q '"ok":true' || fail "toggle(mcp-rea, disabled) failed"
 echo "panel API survived an enable/disable cycle"
 
 step "client bundles served"

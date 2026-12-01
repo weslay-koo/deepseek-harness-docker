@@ -15,13 +15,13 @@ if [ ! -f "$DSH_HOME/profiles/web/package.json" ]; then
 else
   echo "[dsh-seed] 已存在 profile,跳过 seeding" >&2
 fi
-# 预置 MCP 的真实命令与后端环境来自容器环境变量;这里按服务器写成 /tmp/dsh-mcp/<name>.env,
+# 预置 MCP(rea)的真实命令与后端环境来自容器环境变量;这里按服务器写成 /tmp/dsh-mcp/<name>.env,
 # 供包装脚本 /opt/dsh-mcp-run 读取。profile 里的 MCP 行因此可以保持静态配置(不含 !!js 表达式)。
 render_mcp_env() {
   dir="${DSH_MCP_ENV_DIR:-/tmp/dsh-mcp}"
   mkdir -p "$dir" && chmod 700 "$dir"
   q() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }
-  for name in vivado rea; do
+  for name in rea; do
     up=$(printf '%s' "$name" | tr 'a-z' 'A-Z')
     command=$(eval "printf '%s' \"\${DSH_MCP_${up}_COMMAND:-}\"")
     args=$(eval "printf '%s' \"\${DSH_MCP_${up}_ARGS:-}\"")
@@ -30,9 +30,6 @@ render_mcp_env() {
       printf 'COMMAND=%s\n' "$(q "$command")"
       printf 'ARGS=%s\n' "$(q "$args")"
       case "$name" in
-        vivado)
-          printf 'export VIVADO_PATH=%s\n' "$(q "${VIVADO_PATH:-}")"
-          printf 'export VIVADO_MCP_LOG_DIR=%s\n' "$(q "${DSH_MCP_VIVADO_LOG_DIR:-/tmp/vivado-mcp-logs}")" ;;
         rea)
           printf 'export GHIDRA_INSTALL_DIR=%s\n' "$(q "${GHIDRA_INSTALL_DIR:-}")"
           printf 'export JAVA_HOME=%s\n' "$(q "${JAVA_HOME:-}")" ;;

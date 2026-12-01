@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "name": "dsh-plugin-bundle",
-  "version": "2026-12-01.4",
+  "version": "2026-12-01.6",
   "description": "DSH 插件 + Skill + 安装命令打包，供其他程序构建 Docker 镜像时非交互安装。",
   "dsh": {
     "runtime": ">=0.2.3",
@@ -145,22 +145,11 @@
   "mcp": {
     "transport": "stdio",
     "rows": [
-      "mcp-vivado",
       "mcp-rea"
     ],
     "defaultState": "disabled",
-    "note": "静态配置,不含 !!js 表达式(dsh-mcp-status 客户端直接渲染 command/env,表达式对象会让面板崩溃)。command 固定为包装脚本 /opt/dsh-mcp/run,真实命令与后端环境由 seed-entrypoint.sh 按 DSH_MCP_* 变量写成 /tmp/dsh-mcp/<name>.env;在「MCP 服务器」面板用开关启用。",
+    "note": "静态配置,不含 !!js 表达式(dsh-mcp-status 客户端直接渲染 command/env,表达式对象会让面板崩溃)。command 固定为包装脚本 /opt/dsh-mcp/run,真实命令与后端环境由 seed-entrypoint.sh 按 DSH_MCP_* 变量写成 /tmp/dsh-mcp/<name>.env;在「MCP 服务器」面板用开关启用。 Vivado MCP 不内置(容器内无法直接驱动宿主机 Vivado;2023.2 在容器网络命名空间里综合会 abort)。",
     "servers": [
-      {
-        "id": "mcp-vivado",
-        "serverName": "vivado",
-        "env": [
-          "DSH_MCP_VIVADO_COMMAND",
-          "DSH_MCP_VIVADO_ARGS (default '-m vivado_mcp')",
-          "VIVADO_PATH",
-          "DSH_MCP_VIVADO_LOG_DIR"
-        ]
-      },
       {
         "id": "mcp-rea",
         "serverName": "rea",

@@ -1,5 +1,5 @@
 #!/bin/sh
-# 预置 MCP 服务器(vivado / rea)的启动包装。
+# 预置 MCP 服务器(rea)的启动包装。
 #
 # 预设 profile 里这两行 MCP 是静态配置(command 固定为本脚本,不带任何 !!js 表达式),
 # 这样「MCP 服务器」面板的开关与详情渲染才不会碰到 {__jsExpr} 对象而崩溃。
