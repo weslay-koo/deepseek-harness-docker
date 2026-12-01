@@ -97,3 +97,23 @@ docker logs dsh-source 2>&1 | grep -E 'dsh-seed|dsh web:'   # 播种日志 + 带
 ```
 
 镜像内 DSH 只监听 `127.0.0.1:3080`，由入口脚本的 TCP 中继在容器网卡上转发。从非回环地址访问时要传 `--public-url http://<ip>:<port> --trusted-host <ip>:<port>`，否则 Host 围栏返回 `403`。`compose.yaml` 是只绑 ZeroTier 地址的示例（runtime 变体）。
+
+## 用 `dsh-docker.sh` 启动（推荐）
+
+`source-image/dsh-docker.sh` 是与镜像配套的启动脚本，放在任意目录运行即可；数据（`dsh-home/`、`workspace/`、`run/`）都落在脚本所在目录，不含任何主机专属默认值：
+
+- **只绑一个地址**：`DSH_WEB_IP`，未设置时取默认路由的源地址；`--tunnel` 时只绑 `127.0.0.1`，局域网不可达。
+- **配置文件**：脚本同目录的 `dsh-docker.env`（模板见 `dsh-docker.env.example`）在所有默认值之前加载；只放路径与参数，不要放密钥。
+- **安全基线**：根文件系统只读、`/tmp` noexec tmpfs、`--cap-drop ALL`、`no-new-privileges`、pids/内存上限；有 firewalld 时自动放行/收回端口。
+- **预置 MCP**：`mcp-rea` 默认停用；把后端目录挂进容器并设置 `DSH_MCP_REA_*`、`GHIDRA_INSTALL_DIR`、`JAVA_HOME`、`DSH_EXTRA_MOUNTS`，再在「MCP 服务器」面板打开。
+- **论文阅读**：API 默认只接受回环请求，脚本默认放行公布地址（`DSH_PAPER_READING_TRUSTED_HOSTS`，留空 = 仅回环）。
+
+```bash
+cp source-image/dsh-docker.sh source-image/dsh-docker.env.example /srv/dsh-docker/ && cd /srv/dsh-docker
+cp dsh-docker.env.example dsh-docker.env && chmod 600 dsh-docker.env   # 按需填写 DSH_WEB_IP 等
+./dsh-docker.sh start            # 后台启动并打印带 token 的登录链接；首次会自动 docker pull
+./dsh-docker.sh status | url | log | stop
+./dsh-docker.sh reset-profile    # 备份并移走 profiles/packages/skills，下次 start 重新播种（bundle 镜像）
+```
+
+命令行参数 `-p PORT`、`--tunnel` 优先于配置文件。`docker save` 对 containerd 存储里已解包的拉取镜像会写出残缺归档，离线导入请用 CI 的 Artifact 或 `docker build --output type=docker,dest=…` 导出。

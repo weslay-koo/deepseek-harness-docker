@@ -30,5 +30,7 @@
 source-image/ci
 source-image/compose.yaml
 source-image/README.md
+source-image/dsh-docker.sh
+source-image/dsh-docker.env.example
 !plugins/dsh-plugin-bundle/
 !plugins/dsh-plugin-bundle/**
