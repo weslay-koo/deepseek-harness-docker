@@ -115,7 +115,11 @@ echo "10 client bundle ids present in the boot manifest"
 
 step "paper-reading API fence: trusted host 200, untrusted host 403"
 # 远程访问依赖 DSH_PAPER_READING_TRUSTED_HOSTS:受信任 Host 必须 200,未受信任 Host 必须 403(不能绕过)。
-pr_code() { curl --silent --output /dev/null --cookie "${jar}" -H "Host: $1" -H "Origin: http://$1" --write-out '%{http_code}' "${base}/api/dsh-paper-reading/papers"; }
+# 会话 Cookie 与签发它的 Host 绑定:先用受信任 Host 换取该 Host 的 Cookie,再用它访问 API
+pr_jar="$(mktemp)"; trap 'rm -f "${jar}" "${pr_jar}"; cleanup' EXIT INT TERM
+pr_login="$(curl --silent --output /dev/null --cookie-jar "${pr_jar}" -H 'Host: dsh.test:3080' --write-out '%{http_code}' "${base}/?token=${token}")"
+[ "${pr_login}" = "303" ] || fail "token exchange via trusted host returned ${pr_login} (expected 303)"
+pr_code() { curl --silent --output /dev/null --cookie "${pr_jar}" -H "Host: $1" -H "Origin: http://$1" --write-out '%{http_code}' "${base}/api/dsh-paper-reading/papers"; }
 pr_trusted="$(pr_code dsh.test:3080)"; pr_untrusted="$(pr_code evil.test:3080)"
 [ "${pr_trusted}" = "200" ] || fail "paper-reading API via trusted host returned ${pr_trusted} (expected 200)"
 [ "${pr_untrusted}" = "403" ] || fail "paper-reading API via untrusted host returned ${pr_untrusted} (expected 403)"
