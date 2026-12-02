@@ -1,0 +1,14 @@
+# 论文阅读插件(dsh-paper-reading)的 Python 依赖锁定文件。
+# 插件 spawn('python') 并 import pdfplumber;其 package.json 的 postinstall 是静默安装(2>/dev/null || true),
+# 镜像不能依赖它,必须在这里显式安装并锁定版本(含传递依赖)。
+# 解析环境:Python 3.13 / linux(2026-12-02)。升级时在同等环境重新解析并更新本文件,
+# 并保持 source-image/fixtures/pdf-smoke.mjs 的真实提取冒烟通过。
+cffi==2.1.1
+charset-normalizer==3.5.3
+cryptography==51.0.0
+pdfminer.six==20260107
+pdfplumber==0.11.11
+pillow==13.0.0
+pycparser==3.12
+pypdf==7.2.0
+pypdfium2==5.15.2

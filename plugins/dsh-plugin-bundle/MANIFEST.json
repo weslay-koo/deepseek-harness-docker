@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "name": "dsh-plugin-bundle",
-  "version": "2026-12-02.1",
+  "version": "2026-12-02.2",
   "description": "DSH 插件 + Skill + 安装命令打包，供其他程序构建 Docker 镜像时非交互安装。",
   "dsh": {
     "runtime": ">=0.2.3",
@@ -65,17 +65,18 @@
   "localPlugins": [
     {
       "name": "dsh-paper-reading",
-      "spec": "file:../../packages/dsh-paper-reading-0.1.30-patched.tgz",
-      "file": "seed/packages/dsh-paper-reading-0.1.30-patched.tgz",
-      "sha256": "2cda34324836563c20239549b8531913f5c92caf24785b03a6ab2c0e6372dae9",
+      "spec": "file:../../packages/dsh-paper-reading-0.1.31-patched.tgz",
+      "file": "seed/packages/dsh-paper-reading-0.1.31-patched.tgz",
+      "sha256": "39724ec6eea8be2e9da5441a276c0a1c5a960277488dbcdd26e7ee988115ac42",
       "patched": {
-        "version": "0.1.30",
+        "version": "0.1.31",
         "date": "2026-12-01",
         "changes": [
           "lib/loopback.js: createRequestFence(trustedHosts) — accept loopback requests OR a Host authority listed in the new trustedHosts config; same-origin markers still enforced (default [] keeps loopback-only behavior)",
           "lib/routes.js + index.js: Config.trustedHosts: string[] (default []) passed to makeRoutes",
           "client.js: close the center-column takeover when a DSH nav button (插件/自动化任务/…) is clicked; do not show 加载中… alongside a load error",
-          "index.js: trustedHosts falls back to the DSH_PAPER_READING_TRUSTED_HOSTS env var when the config list is empty, so the preset profile carries no !!js expression"
+          "index.js: trustedHosts falls back to the DSH_PAPER_READING_TRUSTED_HOSTS env var when the config list is empty, so the preset profile carries no !!js expression",
+          "0.1.31: LLM stream finish reason honored (error/aborted throw with the original failure; empty output/body is a failure, never done); PDF extraction errors classified by code (PYTHON_ENOENT / PYTHON_DEP_MISSING / PDF_FILE_NOT_FOUND / PDF_PARSE_FAILED / PDF_EMPTY / PDF_TIMEOUT); tool description and agent guidance aligned with the implementation (local PDF/HTML only); line-end hyphenation joined"
         ]
       }
     },
@@ -158,6 +159,6 @@
     "mnemon": "dsh-mnemon 核心行(id: mnemon)remoteAccess: trusted-host —— 远程(受信地址)可管理记忆"
   },
   "runtimeDependencies": {
-    "paper-reading PDF extraction": "python-is-python3 + python3-pip (apt) and pdfplumber/pypdf via pip into the system site; the plugin spawns `python` and imports pdfplumber"
+    "paper-reading PDF extraction": "python-is-python3 + python3-pip (apt); pdfplumber/pypdf and transitive deps pinned in source-image/requirements-paper-reading.txt and installed via pip into the system site; build-time precheck as the runtime user (import + node spawnSync) and real extraction smoke (source-image/fixtures/pdf-smoke.mjs)"
   }
 }

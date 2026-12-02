@@ -16,6 +16,7 @@
 #   ./dsh-docker.sh log [-f]
 #   ./dsh-docker.sh load                          # 从本目录的 tar 导入镜像（start 时会自动做）
 #   ./dsh-docker.sh reset-profile                 # 备份并移走 profiles/packages/skills,下次 start 重新播种(bundle 镜像)
+#   ./dsh-docker.sh upgrade-preset-plugins       # 只升级已有 profile 里的本地补丁插件/tar 包/Skill,保留配置、会话与论文库
 #
 # 环境变量：
 #   DSH_WEB_IP     绑定地址；未设置时取默认路由的源地址；--tunnel 时为 127.0.0.1
@@ -180,6 +181,10 @@ firewall_close() {
 # 网络模式:bridge(默认,发布 BIND_IP:PORT)或 host(DSH_NETWORK=host)。
 # host 模式用于 Vivado:2023.2 的 WebTalk 主机信息采集在容器网络命名空间里会 abort(glibc realloc 非法指针),
 # 只有 host 网络下综合才能跑通。host 模式下中继按接口名只绑定 BIND_IP 所在网卡,不暴露其他地址。
+image_ready() {
+	docker image inspect "$IMAGE" >/dev/null 2>&1
+}
+
 # 归属护栏:容器标签记录它由哪个数据目录管理,避免误删/误用同名的其他实例(2026-12-01 实测曾误删生产容器)
 label_matches() {
 	[[ $(docker inspect -f '{{index .Config.Labels "dsh-docker.data-dir"}}' "$NAME" 2>/dev/null) == "$DIR" ]]
@@ -342,6 +347,36 @@ cmd_load() {
 	docker image inspect "$IMAGE" --format '镜像就绪: {{.RepoTags}} {{.Size}} bytes ({{.Architecture}})'
 }
 
+# 升级已有 profile 里的预置插件代码(镜像同时修了插件代码的版本用这条)。
+# 只替换本地补丁插件目录(dsh-paper-reading、dsh-todo-panel)、tar 包与 Skill;
+# 不动 package.json、cordis.patch.yml、凭据、会话和论文库。npm 预置插件的更新交给 DSH 自己的插件管理器。
+cmd_upgrade_preset_plugins() {
+	[[ -f $HOME_DIR/profiles/web/package.json ]] || die "没有可升级的 profile（$HOME_DIR）"
+	image_ready || die "镜像不在本地：$IMAGE（先 docker pull 或 start 一次）"
+	local stamp backup
+	stamp="$(date +%Y%m%d-%H%M%S)"; backup="$HOME_DIR/.backup-before-upgrade-$stamp"
+	say "以 uid 1000 执行；旧插件目录先备份到 $backup"
+	docker run --rm --entrypoint sh \
+		--mount "type=bind,src=$HOME_DIR,dst=/home/node/.dsh" \
+		"$IMAGE" -c '
+			set -eu
+			SEED=/opt/dsh-plugins; H=/home/node/.dsh; bk="$1"
+			mkdir -p "$bk"
+			ver() { sed -n "s/.*\"version\": *\"\([^\"]*\)\".*/\1/p" "$1" 2>/dev/null | head -n 1; }
+			for pkg in dsh-paper-reading dsh-todo-panel; do
+				src="$SEED/profiles/web/node_modules/$pkg"; dst="$H/profiles/web/node_modules/$pkg"
+				[ -d "$src" ] || continue
+				if [ -d "$dst" ]; then mkdir -p "$bk/$pkg"; cp -a "$dst/." "$bk/$pkg/"; fi
+				rm -rf "$dst.new"; cp -a "$src" "$dst.new"; rm -rf "$dst"; mv "$dst.new" "$dst"
+				echo "[upgrade] $pkg: $(ver "$bk/$pkg/package.json" 2>/dev/null || echo 无) -> $(ver "$dst/package.json")"
+			done
+			[ -d "$SEED/packages" ] && { mkdir -p "$H/packages"; cp -a "$SEED/packages/." "$H/packages/"; }
+			if [ -d "$SEED/skills" ]; then mkdir -p "$H/skills"; cp -a "$SEED/skills/." "$H/skills/"; fi
+			cp -a "$SEED/BUILD_INFO.json" "$H/BUILD_INFO.json" 2>/dev/null || true
+		' sh "$backup"
+	say "完成。若容器正在运行，执行 stop && start 使新代码生效"
+}
+
 cmd_reset_profile() {
 	if docker container inspect "$NAME" >/dev/null 2>&1; then
 		say "容器 $NAME 正在运行,先执行: $0 stop"
@@ -376,5 +411,6 @@ case "${1:-}" in
 	log) shift; cmd_log "$@" ;;
 	load) shift; cmd_load ;;
 	reset-profile) shift; cmd_reset_profile ;;
-	*) die "未知子命令: ${1:-}（可用: start|stop|status|url|log|load|reset-profile）" ;;
+	upgrade-preset-plugins) shift; cmd_upgrade_preset_plugins ;;
+	*) die "未知子命令: ${1:-}（可用: start|stop|status|url|log|load|reset-profile|upgrade-preset-plugins）" ;;
 esac

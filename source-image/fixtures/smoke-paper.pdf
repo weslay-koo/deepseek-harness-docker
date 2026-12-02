@@ -1,0 +1,47 @@
+%PDF-1.4
+%‚„œ”
+1 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+2 0 obj
+<< /Length 329 >>
+stream
+BT /F1 16 Tf 72 720 Td (Smoke Paper: A Minimal Fixture) Tj ET
+BT /F1 11 Tf 72 690 Td (Abstract. This one-page fixture exists so the extraction smoke test has) Tj ET
+BT /F1 11 Tf 72 676 Td (real text to find. A hyphenated word proto-) Tj ET
+BT /F1 11 Tf 72 662 Td (col continues on the next line. Keywords: smoke, pdf, dsh.) Tj ET
+endstream
+endobj
+3 0 obj
+<< /Length 83 >>
+stream
+BT /F1 11 Tf 72 720 Td (Second page body. The reading order smoke ends here.) Tj ET
+endstream
+endobj
+4 0 obj
+<< /Type /Page /Parent 6 /MediaBox [0 0 612 792] /Resources << /Font << /F1 1 0 R >> >> /Contents 2 0 R >>
+endobj
+5 0 obj
+<< /Type /Page /Parent 6 /MediaBox [0 0 612 792] /Resources << /Font << /F1 1 0 R >> >> /Contents 3 0 R >>
+endobj
+6 0 obj
+<< /Type /Pages /Kids [4 0 R 5 0 R] /Count 2 >>
+endobj
+7 0 obj
+<< /Type /Catalog /Pages 6 0 R >>
+endobj
+xref
+0 8
+0000000000 65535 f 
+0000000015 00000 n 
+0000000085 00000 n 
+0000000465 00000 n 
+0000000598 00000 n 
+0000000720 00000 n 
+0000000842 00000 n 
+0000000905 00000 n 
+trailer
+<< /Size 8 /Root 7 0 R >>
+startxref
+954
+%%EOF

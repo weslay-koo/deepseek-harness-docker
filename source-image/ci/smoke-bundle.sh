@@ -54,7 +54,9 @@ start_container() {
     --cap-drop ALL \
     --security-opt no-new-privileges:true \
     -v "${volume}:/home/node/.dsh" \
-    "${image}" >/dev/null
+    -e DSH_PAPER_READING_TRUSTED_HOSTS=dsh.test:3080 \
+    "${image}" web --patch /opt/dsh-web.cordis.patch.yml --no-open \
+      --public-url http://dsh.test:3080 --trusted-host dsh.test:3080 >/dev/null
   docker port "${cid}" 3080/tcp | head -1 | awk -F: '{ print $NF }'
 }
 
@@ -92,6 +94,14 @@ echo "no pending or failed plugin entries"
 step "paper-reading PDF toolchain (python + pdfplumber)"
 docker exec "${cid}" sh -c 'python --version && python -c "import pdfplumber, pypdf"' \
   || fail "python/pdfplumber missing: paper-reading PDF extraction would fail with spawn python ENOENT"
+
+step "paper-reading real PDF extraction (plugin fetchPaperContent + fixture)"
+# 用插件自己的提取函数对夹具 PDF 做真实提取,并验证错误分类;只读 PDF,不调用模型,不写论文库。
+docker exec "${cid}" sh -c 'PDF_SMOKE_DIR=/tmp PLUGIN_DIR="$DSH_HOME/profiles/web/node_modules/dsh-paper-reading" PDF_FILE=file:///opt/dsh-paper-reading/smoke-paper.pdf node /opt/dsh-paper-reading/pdf-smoke.mjs' \
+  || fail "real PDF extraction smoke failed"
+docker exec "${cid}" sh -c 'grep -q "\"version\":" "$DSH_HOME/BUILD_INFO.json"' || fail "BUILD_INFO.json lacks the bundle version"
+docker logs "${cid}" 2>&1 | grep -q '\[dsh-seed\]' || fail "seeding entrypoint did not run its startup checks"
+echo "BUILD_INFO version + startup checks present"
 step "client bundles served"
 jar="$(mktemp)"
 code="$(curl --silent --output /dev/null --cookie-jar "${jar}" --write-out '%{http_code}' "${base}/?token=${token}")"
@@ -101,6 +111,14 @@ for id in dsh-todo-panel dsh-paper-reading dsh-better-sidebar dsh-context dsh-mn
   grep -q "\"id\":\"${id}\"" <<<"${index}" || fail "client bundle missing from boot manifest: ${id}"
 done
 echo "10 client bundle ids present in the boot manifest"
+
+step "paper-reading API fence: trusted host 200, untrusted host 403"
+# 远程访问依赖 DSH_PAPER_READING_TRUSTED_HOSTS:受信任 Host 必须 200,未受信任 Host 必须 403(不能绕过)。
+pr_code() { curl --silent --output /dev/null --cookie "${jar}" -H "Host: $1" -H "Origin: http://$1" --write-out '%{http_code}' "${base}/api/dsh-paper-reading/papers"; }
+pr_trusted="$(pr_code dsh.test:3080)"; pr_untrusted="$(pr_code evil.test:3080)"
+[ "${pr_trusted}" = "200" ] || fail "paper-reading API via trusted host returned ${pr_trusted} (expected 200)"
+[ "${pr_untrusted}" = "403" ] || fail "paper-reading API via untrusted host returned ${pr_untrusted} (expected 403)"
+echo "trusted=${pr_trusted} untrusted=${pr_untrusted}"
 
 step "todo-panel API mounted and fenced"
 code="$(curl --silent --output /dev/null --cookie "${jar}" --write-out '%{http_code}' -H "Origin: ${base}" "${base}/todo/api")"

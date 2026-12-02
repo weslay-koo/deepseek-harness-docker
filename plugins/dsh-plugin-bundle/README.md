@@ -143,6 +143,8 @@ sh scripts/scan-secrets.sh seed
 
 | 日期 | 文件 | 修改 | 原因 |
 |---|---|---|---|
+| 2026-12-02 | `dsh-paper-reading 0.1.31-patched`（替换 0.1.30） | LLM 流的 `finish` 原因为 `error`/`aborted` 时抛出原始错误；空输出/空正文一律判失败，不再写成 `done`；PDF 提取错误按码分类（解释器缺失 / 依赖缺失 / 文件不存在 / 解析失败 / 无文本 / 超时）；工具说明与 agent 指引改为“本地 PDF/HTML”；行尾连字符合并 | 按《DSH 论文阅读插件环境问题与 Docker 镜像修复指南》：P0 空输出假成功、P1 错误提示混同、P1 说明与实现不一致、P2 提取质量 |
+| 2026-12-02 | 镜像：`source-image/requirements-paper-reading.txt` 锁定 Python 依赖（含传递依赖）；构建期以运行用户做导入 + Node `spawn('python')` 硬性预检，并用插件自己的 `fetchPaperContent` 对夹具 PDF 做真实提取；入口脚本启动期轻量预检并提示预置插件版本；启动脚本新增 `upgrade-preset-plugins`；smoke 增加真实提取、错误分类、受信任/未受信任 Host（200/403）检查 | 指南 ENV-02/03/04/05/06 |
 | 2026-12-02 | 移除 `mcp-rea` 行、`mcp/dsh-mcp-run`、入口脚本的 `render_mcp_env`、smoke 的 MCP 开关检查 | 预设不再含任何 MCP；启动脚本改为透传所有 `DSH_MCP_*` 前缀变量 | 用户决定：REA 不适合放在定制 harness 镜像里，有需求再自行安装 |
 | 2026-12-01 | `source-image/Dockerfile` runtime 阶段：`python-is-python3`、`python3-pip` + pip 安装 `pdfplumber`/`pypdf` | 为论文阅读的 PDF 提取补齐运行时 | 报 `PDF 提取失败 spawn python ENOENT`：插件 `spawn('python')` 而镜像只有 `python3`；其 postinstall 的 `pip install … \|\| true` 在镜像里静默失败，trixie 仓库也没有 `python3-pdfplumber`；smoke-bundle 增加 `python -c 'import pdfplumber, pypdf'` 检查 |
 | 2026-12-01 | `seed/profiles/web/cordis.patch.yml` 新增 `- id: mnemon` 配置行 | `remoteAccess: trusted-host` | 经 LAN/ZeroTier 地址访问时「记忆系统」提示“远程访问为只读”，插件默认 `read-only`；设为 `trusted-host` 后受信地址可管理记忆（与 DSH 的 `--trusted-host` 围栏一致） |
@@ -187,3 +189,23 @@ sh scripts/scan-secrets.sh seed
 ```
 
 镜像保留了 `libatomic1`，便于挂载自带 Node 26 的后端。arm64 设备上 REA 的 MCP 层本身可运行（aarch64 实测 263 个工具），但 Ghidra 分析对 4 GB 内存和 A55 算力压力很大，所以仍不内置。
+
+### 发布与已有 profile 的升级说明（每次发布都要回答）
+
+已有 `DSH_HOME/profiles/web/package.json` 时，入口脚本跳过播种以保留用户配置与会话——因此**仅重建容器不会升级插件代码**。每版发布说明按下面两种情况写清楚：
+
+| 本版改了什么 | 已有 profile 要做什么 |
+| --- | --- |
+| 只改系统依赖（apt/pip 层） | 不需要任何操作：换镜像重启即可，插件代码不变 |
+| 同时改了插件代码（本地补丁插件 tar 包、Skill） | `dsh-docker.sh stop && dsh-docker.sh upgrade-preset-plugins && dsh-docker.sh start`：只替换 `dsh-paper-reading`、`dsh-todo-panel` 两个本地补丁插件目录、`packages/` 与 `skills/`，旧目录备份到 `dsh-home/.backup-before-upgrade-<时间>`；`package.json`、`cordis.patch.yml`、凭据、会话、论文库都不动。`reset-profile` 是另一条路（完全重新播种，会重置 UI 侧的插件开关与模型设置） |
+
+入口脚本在镜像内置 `BUILD_INFO.json` 的 `version` 与 profile 里的不一致时会打印提示。升级前先备份 `DSH_HOME`（至少 `paper-reading/`、`profiles/web/`、`sessions/`）；升级失败用备份恢复，**不要用删除整个 `DSH_HOME` 的方式升级**。
+
+### 论文阅读的运行时依赖（Docker 层验收项）
+
+- 解释器：插件 `spawn('python')`，镜像需 `python-is-python3`；依赖由 `source-image/requirements-paper-reading.txt` 锁定（含传递依赖），构建期 `pip install --break-system-packages` 装到系统 site，不依赖插件静默的 `postinstall`。
+- 构建期硬性预检（以运行用户 `node`）：`python -c 'import pdfplumber, pypdf'` + Node `spawnSync('python', …)` 同样导入；bundle 阶段再用 `source-image/fixtures/pdf-smoke.mjs` 对夹具 PDF 做真实提取与错误分类。任一失败则镜像不发布。
+- 启动期轻量预检在入口脚本里，只告警不阻止启动，不覆盖镜像的 `HEALTHCHECK`。
+- 远程访问：`DSH_PAPER_READING_TRUSTED_HOSTS=<host>:<port>` 为运行期参数（两个启动脚本默认设为公布地址），不写进镜像；验收为受信任 Host 200、未受信任 403。
+- 模型凭据只能在运行期注入；**模型空输出/流错误导致的“完成但空白”属于插件缺陷，0.1.31 起修复**——旧版插件未升级的 profile 不得宣称完整精读已验收。
+

@@ -76,6 +76,7 @@ ARG WITH_BUILD_TOOLS=0
 # 论文阅读插件的 PDF 提取:它 spawn 的是 `python`(不是 python3),并 import pdfplumber。其 postinstall 的
 # `python -m pip install … || true` 在镜像里会静默失败(此前既无 python 也无 pip),trixie 仓库也没有 pdfplumber,
 # 所以这里显式安装 python-is-python3 + python3-pip,并用 pip 把 pdfplumber/pypdf 装到系统 site(PEP 668 需要 --break-system-packages)。
+COPY source-image/requirements-paper-reading.txt /opt/dsh-paper-reading/requirements.txt
 RUN apt-get update \
     && apt-get install --yes --no-install-recommends \
       bash \
@@ -98,8 +99,7 @@ RUN apt-get update \
     && if [ "${WITH_BUILD_TOOLS}" = "1" ]; then \
          apt-get install --yes --no-install-recommends build-essential; \
        fi \
-    && pip install --break-system-packages --no-cache-dir pdfplumber pypdf \
-    && python -c 'import pdfplumber, pypdf; print("pdfplumber", pdfplumber.__version__)' \
+    && pip install --break-system-packages --no-cache-dir -r /opt/dsh-paper-reading/requirements.txt \
     && rm -rf /var/lib/apt/lists/*
 
 # Creator 模式与 `dsh plugin add` 通过 pnpm 管理插件;核心镜像自带,
@@ -138,6 +138,11 @@ RUN mkdir -p "${DSH_HOME}" /workspace \
     && chown -R node:node "${DSH_HOME}" /workspace
 
 USER node
+# 构建期硬性预检(以最终运行用户):shell 里的 python 可用、解析库可导入,且 Node.js 通过 spawn('python') 能启动解释器并导入——
+# 这正是插件的调用方式;检查失败则镜像构建失败,不发布。
+RUN python --version && python3 --version \
+ && python -c 'import pdfplumber, pypdf; print("pdfplumber", pdfplumber.__version__, "pypdf", pypdf.__version__)' \
+ && node -e 'const { spawnSync } = require("node:child_process"); const r = spawnSync("python", ["-c", "import pdfplumber, pypdf"], { encoding: "utf8" }); if (r.error || r.status !== 0) { console.error(r.error || r.stderr); process.exit(1); }'
 WORKDIR /workspace
 EXPOSE 3080
 
@@ -156,7 +161,7 @@ CMD ["web", "--patch", "/opt/dsh-web.cordis.patch.yml", "--no-open"]
 FROM runtime AS bundle
 
 USER root
-ARG PLUGIN_BUNDLE_VERSION=2026-12-02.1
+ARG PLUGIN_BUNDLE_VERSION=2026-12-02.2
 
 COPY plugins/dsh-plugin-bundle/ /opt/dsh-plugin-bundle/
 
@@ -175,9 +180,16 @@ RUN set -eux; \
 COPY source-image/seed-entrypoint.sh /usr/local/bin/dsh-seeding-entrypoint
 RUN chmod 0755 /usr/local/bin/dsh-seeding-entrypoint
 
+COPY source-image/fixtures/smoke-paper.pdf /opt/dsh-paper-reading/smoke-paper.pdf
+COPY source-image/fixtures/pdf-smoke.mjs /opt/dsh-paper-reading/pdf-smoke.mjs
+
 LABEL io.dsh.plugin-bundle="dsh-plugin-bundle ${PLUGIN_BUNDLE_VERSION}" \
       org.opencontainers.image.description="DeepSeek Harness (source build) with the dsh-plugin-bundle plugins and skill seeded into DSH_HOME on first start; no browser desktop"
 
 USER node
+# 构建期真实 PDF 提取冒烟(以运行用户,用插件自己的 fetchPaperContent + 夹具 PDF):失败则不发布。
+# /tmp 在镜像里不可写,这里把插件的临时目录指到一个可写的 tmp 目录。
+RUN PDF_SMOKE_DIR=/tmp PLUGIN_DIR=/opt/dsh-plugins/profiles/web/node_modules/dsh-paper-reading \
+      PDF_FILE=file:///opt/dsh-paper-reading/smoke-paper.pdf node /opt/dsh-paper-reading/pdf-smoke.mjs
 ENTRYPOINT ["/usr/bin/tini", "--", "/usr/local/bin/dsh-seeding-entrypoint"]
 CMD ["web", "--patch", "/opt/dsh-web.cordis.patch.yml", "--no-open"]

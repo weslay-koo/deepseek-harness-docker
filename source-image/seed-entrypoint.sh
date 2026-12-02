@@ -58,4 +58,23 @@ PYEOF
 }
 align_pnpm_store
 
+# 启动期轻量预检(以运行用户):论文阅读的 PDF 提取依赖 python + pdfplumber。失败只告警,不阻止 DSH 启动,
+# 也不覆盖镜像原有的 HEALTHCHECK;真正的构建期硬性检查在 Dockerfile 里。
+if ! python -c 'import pdfplumber, pypdf' >/dev/null 2>&1; then
+  echo "[dsh-seed] 警告: python/pdfplumber 不可用,论文阅读的 PDF 提取将失败(PYTHON_ENOENT 或 PYTHON_DEP_MISSING)" >&2
+fi
+
+# 预置插件版本提示:已有 profile 不会随镜像自动升级插件代码(保留用户配置与会话)。
+# 镜像内置的 BUILD_INFO 版本与 profile 里的不一致时,提示两条升级路径:
+#   upgrade-preset-plugins —— 只替换本地补丁插件、tar 包与 Skill,不动配置、会话和论文库
+#   reset-profile          —— 完全重新播种(会重置 UI 侧的插件开关与模型设置)
+build_info_version() { sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$1" 2>/dev/null | head -n 1; }
+if [ -f "$SEED/BUILD_INFO.json" ] && [ -f "$DSH_HOME/BUILD_INFO.json" ]; then
+  seed_v=$(build_info_version "$SEED/BUILD_INFO.json"); home_v=$(build_info_version "$DSH_HOME/BUILD_INFO.json")
+  if [ -n "$seed_v" ] && [ "$seed_v" != "$home_v" ]; then
+    echo "[dsh-seed] 提示: 镜像内置预置插件为 ${seed_v},当前 profile 为 ${home_v:-未知};已有 profile 不会自动升级插件代码。" >&2
+    echo "[dsh-seed]       执行 dsh-docker.sh upgrade-preset-plugins(保留配置与会话)或 reset-profile(完全重新播种)" >&2
+  fi
+fi
+
 exec /usr/local/bin/dsh-entrypoint "$@"
