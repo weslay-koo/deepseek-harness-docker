@@ -64,7 +64,7 @@ wait_ready() {  # $1 = port; prints the launch token
   local port="$1" code="" token=""
   for _ in $(seq 1 120); do
     code="$(curl --silent --output /dev/null --write-out '%{http_code}' "http://127.0.0.1:${port}/" || true)"
-    token="$(docker logs "${cid}" 2>&1 | sed -n 's#^dsh web: http://127\.0\.0\.1:[0-9][0-9]*/?token=\([^ ]*\).*#\1#p' | tail -n 1 || true)"
+    token="$(docker logs "${cid}" 2>&1 | sed -n 's#^dsh web: http://[^/[:space:]]+/?token=\([^ ]*\).*#\1#p' | tail -n 1 || true)"
     if [ "${code}" = "401" ] && [ -n "${token}" ]; then printf '%s' "${token}"; return 0; fi
     sleep 1
   done
