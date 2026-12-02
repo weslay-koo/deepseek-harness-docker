@@ -108,6 +108,7 @@ docker logs dsh-source 2>&1 | grep -E 'dsh-seed|dsh web:'   # 播种日志 + 带
 - **MCP**：镜像不内置任何 MCP；需要时按方案包 README 自行添加静态配置行，后端用 `DSH_EXTRA_MOUNTS` 挂进容器、变量用 `DSH_MCP_*` 透传。
 - **论文阅读**：API 默认只接受回环请求，脚本默认放行公布地址（`DSH_PAPER_READING_TRUSTED_HOSTS`，留空 = 仅回环）。
 - **已有 profile 的升级**：入口脚本不会覆盖已有 profile；镜像改了插件代码时执行 `upgrade-preset-plugins`（只替换本地补丁插件、tar 包与 Skill，保留配置/会话/论文库），或 `reset-profile` 完全重新播种。
+- **构建期的 apt/pip 访问**：`apt-get`/`pip` 在构建期访问 Debian 与 PyPI 源；runner 偶发镜像拉取失败会让单个 job 失败（其余 job 不受影响），重新触发即可，镜像内容不受影响。
 - **论文阅读的 Python 依赖**：由 `source-image/requirements-paper-reading.txt` 锁定并在构建期以运行用户预检（导入 + Node `spawn('python')` + 真实 PDF 提取冒烟），不依赖插件的静默 `postinstall`。
 
 ```bash
