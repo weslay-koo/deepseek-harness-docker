@@ -100,7 +100,8 @@ step "paper-reading real PDF extraction (plugin fetchPaperContent + fixture)"
 docker exec "${cid}" sh -c 'PDF_SMOKE_DIR=/tmp PLUGIN_DIR="$DSH_HOME/profiles/web/node_modules/dsh-paper-reading" PDF_FILE=file:///opt/dsh-paper-reading/smoke-paper.pdf node /opt/dsh-paper-reading/pdf-smoke.mjs' \
   || fail "real PDF extraction smoke failed"
 docker exec "${cid}" sh -c 'grep -q "\"version\":" "$DSH_HOME/BUILD_INFO.json"' || fail "BUILD_INFO.json lacks the bundle version"
-docker logs "${cid}" 2>&1 | grep -q '\[dsh-seed\]' || fail "seeding entrypoint did not run its startup checks"
+# 先捕获再 grep:pipefail 下 `docker logs | grep -q` 会因 grep 提前关闭管道让 docker logs 以 SIGPIPE 退出
+logs="$(docker logs "${cid}" 2>&1)"; grep -q '\[dsh-seed\]' <<<"${logs}" || fail "seeding entrypoint did not run its startup checks"
 echo "BUILD_INFO version + startup checks present"
 step "client bundles served"
 jar="$(mktemp)"
