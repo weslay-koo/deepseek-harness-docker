@@ -133,7 +133,7 @@ if [ "$DRY_RUN" = 0 ]; then
   DEPS=$("$NODE_BIN" -e 'console.log(Object.keys(require(process.argv[1]).dependencies).length)' "$PROFILE_DIR/package.json")
   BUNDLES=$("$NODE_BIN" -e 'console.log(require(process.argv[1]).dsh.profile.bundles.length)' "$PROFILE_DIR/package.json")
   cat > "$TARGET/BUILD_INFO.json" <<EOF
-{"schemaVersion":1,"version":"$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$BUNDLE/MANIFEST.json" | head -n 1)","bundle":"dsh-plugin-bundle","installedAt":"$(date -u +%Y-%m-%dT%H:%M:%SZ)","target":"$TARGET","deps":$DEPS,"bundles":$BUNDLES,"pnpm":"$PNPM_VERSION","secrets":"clean"}
+{"schemaVersion":1,"version":"$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' "$HERE/MANIFEST.json" | head -n 1)","bundle":"dsh-plugin-bundle","installedAt":"$(date -u +%Y-%m-%dT%H:%M:%SZ)","target":"$TARGET","deps":$DEPS,"bundles":$BUNDLES,"pnpm":"$PNPM_VERSION","secrets":"clean"}
 EOF
 else
   DEPS=$("$NODE_BIN" -e 'console.log(Object.keys(require(process.argv[1]).dependencies).length)' "$SEED/profiles/web/package.json")
