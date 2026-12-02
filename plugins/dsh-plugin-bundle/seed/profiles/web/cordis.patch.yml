@@ -31,22 +31,4 @@
     hiddenSessionPrefixes:
       - 'mnemon-'
 
-# MCP 定义。这是静态配置,不带 !!js 表达式:dsh-mcp-status 等客户端会直接渲染 command/env,
-# 表达式对象({__jsExpr})会让整个面板崩溃。真实命令与环境由入口脚本在容器启动时写成
-# /tmp/dsh-mcp/<name>.env,包装脚本 /opt/dsh-mcp-run 读取后 exec;后端未配置时以明确信息退出。
-# 默认停用:在「MCP 服务器」面板用开关启用(需先为容器设置 DSH_MCP_REA_COMMAND 等,见 README 第 8 节)。
-# 不内置 Vivado MCP:容器内的 harness 无法直接驱动宿主机 Vivado(venv 需重建、缺 locale/X11 库,且 2023.2
-# 在容器网络命名空间里综合会 abort),FPGA 开发请用主机上的 harness。
-- insert:
-    - id: mcp-rea
-      name: "@deepseek-ai/dsh-mcp-client"
-      disabled: true
-      config:
-        serverName: rea
-        transport: stdio
-        command: /opt/dsh-mcp/run
-        args: ["rea"]
-        startupTimeoutMs: 180000
-        toolCallTimeoutMs: 600000
-        toolLoading: on-demand
-        failOnStartupError: false
+# 不内置任何 MCP 定义(Vivado、REA 均已移除)。需要时按 README 第 8 节自行添加静态配置行。

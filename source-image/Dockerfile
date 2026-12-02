@@ -72,7 +72,7 @@ ARG DSH_VERSION
 ARG WITH_BUILD_TOOLS=0
 
 # 编码类 Agent 常用的最小工具集;需要编译时用 --build-arg WITH_BUILD_TOOLS=1。
-# libatomic1:Node 26 官方二进制(如 REA 自带的 node)链接了 libatomic.so.1,slim 基础镜像没有。
+# libatomic1:Node 26 等官方二进制会链接 libatomic.so.1,slim 基础镜像没有;便于日后挂载自带 node 的 MCP 后端。
 # 论文阅读插件的 PDF 提取:它 spawn 的是 `python`(不是 python3),并 import pdfplumber。其 postinstall 的
 # `python -m pip install … || true` 在镜像里会静默失败(此前既无 python 也无 pip),trixie 仓库也没有 pdfplumber,
 # 所以这里显式安装 python-is-python3 + python3-pip,并用 pip 把 pdfplumber/pypdf 装到系统 site(PEP 668 需要 --break-system-packages)。
@@ -149,14 +149,14 @@ CMD ["web", "--patch", "/opt/dsh-web.cordis.patch.yml", "--no-open"]
 
 # ---------------------------------------------------------------------------
 # bundle 变体(默认目标):在运行时镜像之上预装仓库 plugins/dsh-plugin-bundle/ 里的预设
-# (11 个 npm 插件、2 个本地 tar 插件、1 个 Skill、1 个默认停用的 MCP 定义(rea) + 启动包装脚本)。首次启动时由
+# (11 个 npm 插件、2 个本地 tar 插件、1 个 Skill;不内置任何 MCP 定义)。首次启动时由
 # /usr/local/bin/dsh-seeding-entrypoint 把 /opt/dsh-plugins 播种到 DSH_HOME;
 # 已有 profile 则不动,用户自己的模型配置与会话不会被覆盖。
 # 只需要纯净运行时时用 --target runtime。
 FROM runtime AS bundle
 
 USER root
-ARG PLUGIN_BUNDLE_VERSION=2026-12-01.8
+ARG PLUGIN_BUNDLE_VERSION=2026-12-02.1
 
 COPY plugins/dsh-plugin-bundle/ /opt/dsh-plugin-bundle/
 
@@ -172,9 +172,8 @@ RUN set -eux; \
     test -f /opt/dsh-plugins/profiles/web/node_modules/dsh-todo-panel/package.json; \
     test -f /opt/dsh-plugins/skills/tech-doc-style-chinese/SKILL.md
 
-COPY plugins/dsh-plugin-bundle/mcp/dsh-mcp-run /opt/dsh-mcp/run
 COPY source-image/seed-entrypoint.sh /usr/local/bin/dsh-seeding-entrypoint
-RUN chmod 0755 /usr/local/bin/dsh-seeding-entrypoint /opt/dsh-mcp/run
+RUN chmod 0755 /usr/local/bin/dsh-seeding-entrypoint
 
 LABEL io.dsh.plugin-bundle="dsh-plugin-bundle ${PLUGIN_BUNDLE_VERSION}" \
       org.opencontainers.image.description="DeepSeek Harness (source build) with the dsh-plugin-bundle plugins and skill seeded into DSH_HOME on first start; no browser desktop"

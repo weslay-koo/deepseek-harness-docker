@@ -105,7 +105,7 @@ docker logs dsh-source 2>&1 | grep -E 'dsh-seed|dsh web:'   # 播种日志 + 带
 - **只绑一个地址**：`DSH_WEB_IP`，未设置时取默认路由的源地址；`--tunnel` 时只绑 `127.0.0.1`，局域网不可达。
 - **配置文件**：脚本同目录的 `dsh-docker.env`（模板见 `dsh-docker.env.example`）在所有默认值之前加载；只放路径与参数，不要放密钥。
 - **安全基线**：根文件系统只读、`/tmp` noexec tmpfs、`--cap-drop ALL`、`no-new-privileges`、pids/内存上限；有 firewalld 时自动放行/收回端口。
-- **预置 MCP**：`mcp-rea` 默认停用；把后端目录挂进容器并设置 `DSH_MCP_REA_*`、`GHIDRA_INSTALL_DIR`、`JAVA_HOME`、`DSH_EXTRA_MOUNTS`，再在「MCP 服务器」面板打开。
+- **MCP**：镜像不内置任何 MCP；需要时按方案包 README 自行添加静态配置行，后端用 `DSH_EXTRA_MOUNTS` 挂进容器、变量用 `DSH_MCP_*` 透传。
 - **论文阅读**：API 默认只接受回环请求，脚本默认放行公布地址（`DSH_PAPER_READING_TRUSTED_HOSTS`，留空 = 仅回环）。
 
 ```bash

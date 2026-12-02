@@ -22,8 +22,7 @@
 #   DSH_WEB_PORT   端口，默认 3080
 #   DSH_IMAGE      镜像，默认 ghcr.io/weslay-koo/deepseek-harness-docker/dsh-source:<版本>-bundle-<arch>（版本 DSH_IMAGE_VERSION，arch 按 uname -m 推导）
 #   DSH_MEM_LIMIT  内存上限，默认 2g
-#   DSH_MCP_REA_* / GHIDRA_INSTALL_DIR / JAVA_HOME
-#                  设置后原样传入容器,供预置的 MCP 定义(mcp-rea)使用;在「MCP 服务器」面板用开关启用
+#   DSH_MCP_*         任何 DSH_MCP_ 前缀的变量设置后原样传入容器(自行添加 MCP 时用;镜像不内置 MCP)
 #   DSH_NETWORK         bridge(默认)或 host(个别宿主机工具需要时才用)
 #   DSH_TMP_SIZE        容器 /tmp 大小,默认 512m
 #   DSH_PAPER_READING_TRUSTED_HOSTS  论文阅读 API 的放行地址（逗号分隔 host[:port]）；默认等于公布的地址，留空 = 仅回环
@@ -48,14 +47,14 @@ NAME="${DSH_CONTAINER_NAME:-dsh-source}"
 MEM_LIMIT="${DSH_MEM_LIMIT:-2g}"
 PIDS_LIMIT="${DSH_PIDS_LIMIT:-256}"
 # 预置 MCP 定义按这些变量启用;设置了的才传进容器
-MCP_ENV_VARS=(DSH_PAPER_READING_TRUSTED_HOSTS DSH_MCP_REA_COMMAND DSH_MCP_REA_ARGS GHIDRA_INSTALL_DIR JAVA_HOME)   # 设置了的原样传入容器
+MCP_ENV_VARS=(DSH_PAPER_READING_TRUSTED_HOSTS)   # 设置了的原样传入容器;所有 DSH_MCP_* 前缀的变量也会透传(自行添加 MCP 时用)
 
 
 # 生成 MCP/额外挂载的 docker run 参数(数组,避免值里的空格被拆开)
 mcp_args() {
 	MCP_ARGS=()
 	local v spec src rest dst ro
-	for v in "${MCP_ENV_VARS[@]}"; do
+	for v in "${MCP_ENV_VARS[@]}" $(compgen -e | grep -E '^DSH_MCP_' | sort); do
 		# 显式传 NAME=value:-e NAME 只从进程环境取值,脚本内部赋值(未 export)的变量会传成空
 		[[ -n ${!v:-} ]] && MCP_ARGS+=(-e "$v=${!v}")
 	done
@@ -324,8 +323,8 @@ cmd_status() {
 	[[ -f $URLFILE ]] && printf '登录链接: %s\n' "$(cat "$URLFILE")"
 	[[ -f $FWFLAG ]] && echo "防火墙: 本脚本临时放行中"
 	local v on=()
-	for v in "${MCP_ENV_VARS[@]}"; do [[ -n ${!v:-} ]] && on+=("$v"); done
-	printf 'MCP 变量: %s\n' "${on[*]:-未设置（预置 MCP 保持禁用）}"
+	for v in "${MCP_ENV_VARS[@]}" $(compgen -e | grep -E '^DSH_MCP_' | sort); do [[ -n ${!v:-} ]] && on+=("$v"); done
+	printf 'MCP 变量: %s\n' "${on[*]:-未设置}"
 	return 0
 }
 

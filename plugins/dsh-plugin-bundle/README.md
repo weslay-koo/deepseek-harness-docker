@@ -143,6 +143,7 @@ sh scripts/scan-secrets.sh seed
 
 | 日期 | 文件 | 修改 | 原因 |
 |---|---|---|---|
+| 2026-12-02 | 移除 `mcp-rea` 行、`mcp/dsh-mcp-run`、入口脚本的 `render_mcp_env`、smoke 的 MCP 开关检查 | 预设不再含任何 MCP；启动脚本改为透传所有 `DSH_MCP_*` 前缀变量 | 用户决定：REA 不适合放在定制 harness 镜像里，有需求再自行安装 |
 | 2026-12-01 | `source-image/Dockerfile` runtime 阶段：`python-is-python3`、`python3-pip` + pip 安装 `pdfplumber`/`pypdf` | 为论文阅读的 PDF 提取补齐运行时 | 报 `PDF 提取失败 spawn python ENOENT`：插件 `spawn('python')` 而镜像只有 `python3`；其 postinstall 的 `pip install … \|\| true` 在镜像里静默失败，trixie 仓库也没有 `python3-pdfplumber`；smoke-bundle 增加 `python -c 'import pdfplumber, pypdf'` 检查 |
 | 2026-12-01 | `seed/profiles/web/cordis.patch.yml` 新增 `- id: mnemon` 配置行 | `remoteAccess: trusted-host` | 经 LAN/ZeroTier 地址访问时「记忆系统」提示“远程访问为只读”，插件默认 `read-only`；设为 `trusted-host` 后受信地址可管理记忆（与 DSH 的 `--trusted-host` 围栏一致） |
 | 2026-12-01 | 移除 `mcp-vivado` 行，只保留 `mcp-rea` | 撤销为 Vivado 加的 `locales`/`locale-gen`，`render_mcp_env` 只处理 rea | 容器内无法直接驱动宿主机 Vivado（venv、locale、X11 库、host 网络都要补），且 2023.2 在容器网络命名空间里综合会 abort；用户决定移除 |
@@ -159,35 +160,30 @@ sh scripts/scan-secrets.sh seed
 
 本目录位于仓库根 `plugins/dsh-plugin-bundle/`，与上游的 `plugins/dsh-browser-desktop` 并列。`source-image/Dockerfile` 以仓库根为构建上下文，`bundle` 阶段执行本目录的 `install.sh`；在仓库根执行 `docker build -f source-image/Dockerfile .` 即可得到预装本方案包的镜像。
 
-### MCP（`seed/profiles/web/cordis.patch.yml` 末尾 + `mcp/dsh-mcp-run`）
+### MCP：不内置任何定义
 
-只内置 `mcp-rea` 一行 `@deepseek-ai/dsh-mcp-client` 定义，**静态配置、默认停用**，`failOnStartupError: false`，`command: /opt/dsh-mcp/run rea`。启用条件：容器设置了 `DSH_MCP_REA_COMMAND` 等变量，且后端已挂载进容器。
+预设里**没有任何 MCP 行**（Vivado、REA 均已移除，2026-12-01/02 决定）：容器内的 harness 很难直接驱动宿主机上的重型后端（Vivado 在容器网络命名空间下综合会崩溃；REA 需要 Ghidra + JDK，4 GB 的板子吃不消），需要时再按下面的原则自行添加。
 
-为什么不用 `!!js` 表达式：`dsh-mcp-status` 等客户端会直接渲染 `command`/`env`，表达式在配置投影里是 `{__jsExpr}` 对象，服务器一旦启用就会触发 React #31，整个面板崩溃（2026-12-01 实测）。因此配置值全部是普通字符串，环境差异放在包装脚本后面：
+自行添加 MCP 时遵守三条：
 
-1. 容器启动时，`seed-entrypoint.sh` 按 `DSH_MCP_REA_*`/`GHIDRA_INSTALL_DIR`/`JAVA_HOME` 写出 `/tmp/dsh-mcp/rea.env`（`COMMAND=…`、`ARGS=…`、`export <后端变量>=…`）。
-2. 在「MCP 服务器」面板把对应行打开（开关只改 profile 补丁里的 `disabled`，热重载即连接）。
-3. mcp-client 以 `/opt/dsh-mcp/run rea` 启动，包装脚本 source 对应 env 文件后 `exec "$COMMAND" $ARGS`；后端未配置（没有 env 文件）时以 `EX_CONFIG` 退出，「测试连接」会显示原因。
+1. **只写静态配置，不用 `!!js` 表达式**。`dsh-mcp-status` 等客户端会直接渲染 `command`/`env`，表达式在配置投影里是 `{__jsExpr}` 对象，服务器一旦启用就会触发 React #31，整个面板崩溃（2026-12-01 实测）。
+2. **后端目录用挂载进容器**（`dsh-docker.sh`/OpenWrt 脚本的 `DSH_EXTRA_MOUNTS`），**变量用 `DSH_MCP_*` 前缀**命名——两个启动脚本会把这类变量原样传入容器。容器以 uid 1000 运行，宿主机 `/root` 通常不可遍历，后端要挂到别的路径，命令与参数都写挂载后的路径。
+3. **依赖环境变量的后端用包装脚本**：行里 `command` 指向一个固定脚本，脚本在启动时读取环境变量再 `exec` 真实命令；后端未配置时以非零退出并说明原因，面板「测试连接」会把原因显示出来（列表里的“已连接”是追踪器初始态，不可信）。
 
-**不内置 Vivado MCP**（2026-12-01 决定移除）：容器内的 harness 无法直接驱动宿主机 Vivado——主机 venv 绑定宿主机 Python 不能搬用、缺 `en_US.UTF-8` locale 与 X11/GTK 库、`libtinfo.so.5` 需从宿主机挂载，而且 Vivado 2023.2 的 WebTalk 主机信息采集在容器网络命名空间里会 abort（只有 host 网络下综合才能跑通）。它需要 host 网络、近 1 GB 额外镜像依赖与逐机手工配置，收益却很有限。FPGA 开发请用主机上的 harness。
-
-相关变量（与 `dsh-docker.sh` 的透传一致）：`DSH_MCP_REA_COMMAND`、`DSH_MCP_REA_ARGS`（脚本是路径 + `mcp`）、`GHIDRA_INSTALL_DIR`、`JAVA_HOME`。后端（`rea-agents`、Ghidra、JDK）是宿主机上的专有工具，不进镜像。要在 x86 本机启用：
-
-```bash
-# 写进 dsh-docker.sh 同目录的 dsh-mcp.env(脚本会自动 source),只放路径与参数
-DSH_MCP_REA_COMMAND=/mnt/rea/node/bin/node        # 宿主机 <REA 目录> 挂到 /mnt/rea(/root 在容器内不可遍历,换个挂载点)
-DSH_MCP_REA_ARGS='/mnt/rea/node_modules/rea-agents/scripts/rea.mjs mcp'
-GHIDRA_INSTALL_DIR=<宿主机 Ghidra 目录,按原路径只读挂载>
-JAVA_HOME=<宿主机 JDK 目录,按原路径只读挂载>
-DSH_EXTRA_MOUNTS='<REA 目录>:/mnt/rea:ro <Ghidra 目录>:<同路径>:ro <JDK 目录>:<同路径>:ro'
-# ./dsh-docker.sh stop && ./dsh-docker.sh start,然后在「MCP 服务器」面板打开 rea;「测试连接」应报 tools: 263
+```yaml
+# 示例:profile 的 cordis.patch.yml 末尾
+- insert:
+    - id: mcp-example
+      name: "@deepseek-ai/dsh-mcp-client"
+      disabled: true            # 默认停用,在「MCP 服务器」面板用开关启用
+      config:
+        serverName: example
+        transport: stdio
+        command: /mnt/example/bin/example-mcp   # 挂载后的路径
+        args: []
+        startupTimeoutMs: 60000
+        toolCallTimeoutMs: 600000
+        failOnStartupError: false
 ```
 
-几条实测经验（2026-12-01，x86 本机接 REA）：
-
-- **容器以 uid 1000 运行，宿主机 `/root` 通常是 750，容器内无法遍历**——`/root` 下的后端要挂到别的路径（如 `/mnt/rea`），命令与参数都写挂载后的路径。
-- REA 自带的 node 26 链接了 `libatomic.so.1`，镜像自 2026-12-01.4 起内置 `libatomic1`；旧镜像可把宿主机的 `/usr/lib64/libatomic.so.1` 只读挂到 `/usr/lib/x86_64-linux-gnu/libatomic.so.1`。
-- 列表里的「已连接」是追踪器初始态，以「测试连接」为准；接入成功时 REA 报 `tools: 263`。
-- arm64 设备（RK3568）通常没有这些工具，保持停用即可。
-
-新增 MCP 时追加同样的静态行 + 在 `seed-entrypoint.sh` 的 `render_mcp_env` 里加一个 `case` 分支，并把变量名登记到 `MANIFEST.json` 的 `mcp.servers`；不要把宿主机绝对路径写进 `seed/`（`scripts/scan-secrets.sh` 会按通用规则与各主机自己的 `scan-secrets.local` 拦截），也不要在预设里使用 `!!js`。
+镜像保留了 `libatomic1`，便于挂载自带 Node 26 的后端。arm64 设备上 REA 的 MCP 层本身可运行（aarch64 实测 263 个工具），但 Ghidra 分析对 4 GB 内存和 A55 算力压力很大，所以仍不内置。
