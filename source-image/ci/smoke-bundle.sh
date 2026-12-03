@@ -103,6 +103,26 @@ docker exec "${cid}" sh -c 'grep -q "\"version\": *\"[0-9]" "$DSH_HOME/BUILD_INF
 # 先捕获再 grep:pipefail 下 `docker logs | grep -q` 会因 grep 提前关闭管道让 docker logs 以 SIGPIPE 退出
 logs="$(docker logs "${cid}" 2>&1)"; grep -q '\[dsh-seed\]' <<<"${logs}" || fail "seeding entrypoint did not run its startup checks"
 echo "BUILD_INFO version + startup checks present"
+step "office toolchain (fonts, poppler, python libs, bubblewrap)"
+# 见 dsh-office-missing-components-docker-guide:Office 任务依赖字体、Poppler、Python 创作库与沙箱工具链。
+docker exec "${cid}" sh -c '
+  set -e
+  mkdir -p /tmp/fontconfig-cache
+  n=$(fc-list :lang=zh 2>/dev/null | wc -l); [ "$n" -gt 0 ] || { echo "no CJK font"; exit 1; }
+  if fc-list :lang=zh 2>&1 >/dev/null | grep -q "Fontconfig error"; then echo "fontconfig reports errors (no writable cache dir)"; exit 1; fi
+  for f in "Microsoft YaHei" Arial Calibri Consolas; do fc-match "$f" | grep -q "\." || { echo "fc-match failed: $f"; exit 1; }; done
+  pdfinfo -v 2>&1 </dev/null | head -n1 | grep -qi "^pdfinfo version"; pdftoppm -v 2>&1 </dev/null | head -n1 | grep -qi "^pdftoppm version"
+  bwrap --version; file -b /usr/bin/bwrap | grep -qi elf
+  python -c "import docx, pptx, openpyxl, lxml; print(\"office libs: pptx\", pptx.__version__, \"openpyxl\", openpyxl.__version__, \"lxml\", lxml.__version__)"
+  python -c "import pdfplumber, pypdf; print(\"paper-reading libs still ok: pdfplumber\", pdfplumber.__version__)"
+' || fail "office toolchain check failed"
+echo "cjk fonts + poppler + bubblewrap + python libs present"
+
+step "office CJK smoke (docx/pptx -> pdf -> text)"
+docker exec "${cid}" sh -c 'OFFICE_SMOKE_DIR=/tmp/office-smoke sh /opt/dsh-paper-reading/office-smoke.sh' \
+  || fail "office CJK conversion smoke failed"
+echo "CJK text survives DOCX/PPTX -> PDF"
+
 step "client bundles served"
 jar="$(mktemp)"
 code="$(curl --silent --output /dev/null --cookie-jar "${jar}" --write-out '%{http_code}' "${base}/?token=${token}")"

@@ -120,3 +120,10 @@ cp dsh-docker.env.example dsh-docker.env && chmod 600 dsh-docker.env   # 按需�
 ```
 
 命令行参数 `-p PORT`、`--tunnel` 优先于配置文件。`docker save` 对 containerd 存储里已解包的拉取镜像会写出残缺归档，离线导入请用 CI 的 Artifact 或 `docker build --output type=docker,dest=…` 导出。
+
+## Office 任务依赖与沙箱
+
+- **Office 依赖已内置**：中文字体（Noto CJK 等，专有字体用别名规则映射到开源替代）、`poppler-utils`、`bubblewrap`、`file`，以及 `python-docx`/`python-pptx`/`openpyxl`/`lxml`（`requirements-office.txt` 锁定，pip 装到系统 site，与论文阅读依赖同一安装方式）。构建期以 `node` 用户预检，并用镜像内置的 LibreOffice 引擎做真实的「含中文 DOCX/PPTX → PDF → 提取中文」冒烟（`fixtures/office-smoke.sh`）。
+- **沙箱是运行时/宿主问题，不是镜像问题**：`bash` 工具的 `workspace-write` 模式需要 bubblewrap 或 Landlock 之一可用。默认启动保持安全基线，此时 bwrap 不能创建命名空间；Landlock 取决于宿主内核。`dsh-docker.sh start` 结束时会打印探测结果。需要 bwrap 沙箱时：`DSH_SANDBOX=bwrap ./dsh-docker.sh start`（加回 `SYS_ADMIN` 等能力并放开 seccomp，可用 `DSH_SANDBOX_SECCOMP=<profile.json>` 指定自定义 seccomp 配置）。这是明显的权限放宽，只在对模型可信、工作区已隔离的部署上使用；是否真能工作还取决于宿主机（例如 RHEL 9 + SELinux 的宿主上实测即使放开也无法挂载 proc）。
+- **非镜像项**：`document_render` 的视觉验收需要声明图片输入的模型路由（`model … does not accept images` 时由人工查看渲染结果）。
+

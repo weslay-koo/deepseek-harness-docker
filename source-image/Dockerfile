@@ -77,6 +77,10 @@ ARG WITH_BUILD_TOOLS=0
 # `python -m pip install … || true` 在镜像里会静默失败(此前既无 python 也无 pip),trixie 仓库也没有 pdfplumber,
 # 所以这里显式安装 python-is-python3 + python3-pip,并用 pip 把 pdfplumber/pypdf 装到系统 site(PEP 668 需要 --break-system-packages)。
 COPY source-image/requirements-paper-reading.txt /opt/dsh-paper-reading/requirements.txt
+COPY source-image/requirements-office.txt /opt/dsh-office/requirements.txt
+# 文档常请求专有字体族(微软雅黑/Calibri/Consolas/Arial),镜像只带开源替代字体;
+# 这组 fontconfig 规则让 fontconfig 与 LibreOffice Kit 的字体回退优先选到度量兼容或含中文字形的替代字体。
+COPY source-image/fontconfig/99-dsh-office-aliases.conf /etc/fonts/conf.d/99-dsh-office-aliases.conf
 RUN apt-get update \
     && apt-get install --yes --no-install-recommends \
       bash \
@@ -86,6 +90,15 @@ RUN apt-get update \
       jq \
       less \
       libatomic1 \
+      # Office 任务依赖(见 dsh-office-missing-components-docker-guide):字体、Poppler、bubblewrap、基础工具
+      bubblewrap \
+      file \
+      fontconfig \
+      fonts-crosextra-carlito \
+      fonts-dejavu-core \
+      fonts-liberation \
+      fonts-noto-cjk \
+      poppler-utils \
       procps \
       python3 \
       python-is-python3 \
@@ -100,6 +113,8 @@ RUN apt-get update \
          apt-get install --yes --no-install-recommends build-essential; \
        fi \
     && pip install --break-system-packages --no-cache-dir -r /opt/dsh-paper-reading/requirements.txt \
+    && pip install --break-system-packages --no-cache-dir -r /opt/dsh-office/requirements.txt \
+    && pip check \
     && rm -rf /var/lib/apt/lists/*
 
 # Creator 模式与 `dsh plugin add` 通过 pnpm 管理插件;核心镜像自带,
@@ -142,7 +157,11 @@ USER node
 # 这正是插件的调用方式;检查失败则镜像构建失败,不发布。
 RUN python --version && python3 --version \
  && python -c 'import pdfplumber, pypdf; print("pdfplumber", pdfplumber.__version__, "pypdf", pypdf.__version__)' \
- && node -e 'const { spawnSync } = require("node:child_process"); const r = spawnSync("python", ["-c", "import pdfplumber, pypdf"], { encoding: "utf8" }); if (r.error || r.status !== 0) { console.error(r.error || r.stderr); process.exit(1); }'
+ && node -e 'const { spawnSync } = require("node:child_process"); const r = spawnSync("python", ["-c", "import pdfplumber, pypdf"], { encoding: "utf8" }); if (r.error || r.status !== 0) { console.error(r.error || r.stderr); process.exit(1); }' \
+ && python -c 'import docx, pptx, openpyxl, lxml; print("office libs ok")' \
+ && node -e 'const { spawnSync } = require("node:child_process"); for (const t of ["pdfinfo", "pdftoppm"]) { const r = spawnSync(t, ["-v"], { encoding: "utf8", input: "" }); if (r.error || r.status !== 0 || !new RegExp(`^${t} version`).test((r.stdout || "") + (r.stderr || ""))) { console.error(t, r.error || r.stdout || r.stderr); process.exit(1); } }' \
+ && mkdir -p /tmp/fontconfig-cache && fc-cache -f >/dev/null 2>&1 && fc-list :lang=zh | grep -q . \
+ && fc-match "Microsoft YaHei" | grep -q Noto && bwrap --version && file /usr/bin/bwrap
 WORKDIR /workspace
 EXPOSE 3080
 
@@ -161,7 +180,7 @@ CMD ["web", "--patch", "/opt/dsh-web.cordis.patch.yml", "--no-open"]
 FROM runtime AS bundle
 
 USER root
-ARG PLUGIN_BUNDLE_VERSION=2026-12-02.2
+ARG PLUGIN_BUNDLE_VERSION=2026-12-03.1
 
 COPY plugins/dsh-plugin-bundle/ /opt/dsh-plugin-bundle/
 
@@ -182,6 +201,8 @@ RUN chmod 0755 /usr/local/bin/dsh-seeding-entrypoint
 
 COPY source-image/fixtures/smoke-paper.pdf /opt/dsh-paper-reading/smoke-paper.pdf
 COPY source-image/fixtures/pdf-smoke.mjs /opt/dsh-paper-reading/pdf-smoke.mjs
+COPY source-image/fixtures/office-smoke.sh /opt/dsh-paper-reading/office-smoke.sh
+COPY source-image/fixtures/office-smoke.py /opt/dsh-paper-reading/office-smoke.py
 
 LABEL io.dsh.plugin-bundle="dsh-plugin-bundle ${PLUGIN_BUNDLE_VERSION}" \
       org.opencontainers.image.description="DeepSeek Harness (source build) with the dsh-plugin-bundle plugins and skill seeded into DSH_HOME on first start; no browser desktop"
@@ -191,5 +212,7 @@ USER node
 # /tmp 在镜像里不可写,这里把插件的临时目录指到一个可写的 tmp 目录。
 RUN PDF_SMOKE_DIR=/tmp PLUGIN_DIR=/opt/dsh-plugins/profiles/web/node_modules/dsh-paper-reading \
       PDF_FILE=file:///opt/dsh-paper-reading/smoke-paper.pdf node /opt/dsh-paper-reading/pdf-smoke.mjs
+# Office 冒烟:含中文的 DOCX/PPTX 用镜像内置引擎转 PDF 后能提取出中文(字体缺失时为 0)。
+RUN PDF_SMOKE_DIR=/tmp OFFICE_SMOKE_DIR=/tmp/office-smoke sh /opt/dsh-paper-reading/office-smoke.sh
 ENTRYPOINT ["/usr/bin/tini", "--", "/usr/local/bin/dsh-seeding-entrypoint"]
 CMD ["web", "--patch", "/opt/dsh-web.cordis.patch.yml", "--no-open"]

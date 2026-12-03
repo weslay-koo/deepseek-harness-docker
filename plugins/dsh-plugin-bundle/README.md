@@ -143,6 +143,7 @@ sh scripts/scan-secrets.sh seed
 
 | 日期 | 文件 | 修改 | 原因 |
 |---|---|---|---|
+| 2026-12-03 | 镜像：字体（`fonts-noto-cjk`、`fonts-liberation`、`fonts-crosextra-carlito`、`fonts-dejavu-core` + `fontconfig` 别名规则）、`poppler-utils`、`bubblewrap`、`file`；Python Office 库锁定在 `source-image/requirements-office.txt` | 按《DSH Office 任务缺失组件与工具链清单》：OFFICE-01/02/03、TOOL-01、SAND-01（镜像侧）；构建期以 `node` 预检 + 真实 CJK 转换冒烟（`fixtures/office-smoke.sh`）；启动脚本新增 `DSH_SANDBOX=bwrap` 与沙箱自检 | 指南 5.1–5.4、6.1–6.3 |
 | 2026-12-02 | `dsh-paper-reading 0.1.31-patched`（替换 0.1.30） | LLM 流的 `finish` 原因为 `error`/`aborted` 时抛出原始错误；空输出/空正文一律判失败，不再写成 `done`；PDF 提取错误按码分类（解释器缺失 / 依赖缺失 / 文件不存在 / 解析失败 / 无文本 / 超时）；工具说明与 agent 指引改为“本地 PDF/HTML”；行尾连字符合并 | 按《DSH 论文阅读插件环境问题与 Docker 镜像修复指南》：P0 空输出假成功、P1 错误提示混同、P1 说明与实现不一致、P2 提取质量 |
 | 2026-12-02 | 镜像：`source-image/requirements-paper-reading.txt` 锁定 Python 依赖（含传递依赖）；构建期以运行用户做导入 + Node `spawn('python')` 硬性预检，并用插件自己的 `fetchPaperContent` 对夹具 PDF 做真实提取；入口脚本启动期轻量预检并提示预置插件版本；启动脚本新增 `upgrade-preset-plugins`；smoke 增加真实提取、错误分类、受信任/未受信任 Host（200/403）检查 | 指南 ENV-02/03/04/05/06 |
 | 2026-12-02 | 移除 `mcp-rea` 行、`mcp/dsh-mcp-run`、入口脚本的 `render_mcp_env`、smoke 的 MCP 开关检查 | 预设不再含任何 MCP；启动脚本改为透传所有 `DSH_MCP_*` 前缀变量 | 用户决定：REA 不适合放在定制 harness 镜像里，有需求再自行安装 |
@@ -208,4 +209,18 @@ sh scripts/scan-secrets.sh seed
 - 启动期轻量预检在入口脚本里，只告警不阻止启动，不覆盖镜像的 `HEALTHCHECK`。
 - 远程访问：`DSH_PAPER_READING_TRUSTED_HOSTS=<host>:<port>` 为运行期参数（两个启动脚本默认设为公布地址），不写进镜像；验收为受信任 Host 200、未受信任 403。
 - 模型凭据只能在运行期注入；**模型空输出/流错误导致的“完成但空白”属于插件缺陷，0.1.31 起修复**——旧版插件未升级的 profile 不得宣称完整精读已验收。
+
+### Office 任务依赖与沙箱（2026-12-03，按 Office 指南）
+
+| 项 | 处理 | 验收 |
+| --- | --- | --- |
+| 字体（P0） | `fontconfig` + Noto CJK（替代微软雅黑）、Liberation（Arial）、Carlito（Calibri）、DejaVu（Consolas）；`99-dsh-office-aliases.conf` 让 `fc-match` 与引擎回退优先命中替代字体。专有字体不进镜像 | `fc-list :lang=zh` 有输出；含中文的 DOCX/PPTX 转 PDF 后能提取出中文（`fixtures/office-smoke.sh`，构建期与 CI 都跑） |
+| Poppler（P1） | `poppler-utils` | `pdfinfo -v`、`pdftoppm -v`；渲染 PNG 非空 |
+| Python Office 库（P1） | Debian 没有 `python3-pptx`，统一用 pip 装到系统 site（与论文阅读依赖一致，不混用 apt 的 `python3-*`）；`requirements-office.txt` 锁定含传递依赖的版本，aarch64 上 `lxml` 为预编译 wheel | 以 `node` 导入 `docx/pptx/openpyxl/lxml`；`pdfplumber/pypdf` 仍可导入；`pip check` 无冲突 |
+| bubblewrap（P0，镜像侧） | 已安装。但**容器默认安全基线下 bwrap 无法创建命名空间/挂载 proc** | 启动脚本 `sandbox_report` 打印探测结果 |
+| Landlock（P1，宿主侧） | 取决于宿主内核；容器与宿主共享内核，镜像无法修复 | `landlock-run --probe` |
+
+引擎在 Linux 上的默认字体根是 `$XDG_DATA_DIRS` 各目录下的 `fonts`（默认 `/usr/local/share:/usr/share`），已实测 Debian 字体包直接生效，**不需要**在 profile 里配置 `fontDirectories`。
+
+**沙箱说明**：DSH 按 `bubblewrap → Landlock` 探测后端，两者都不可用时 `bash` 工具拒绝 `workspace-write` 模式（`SANDBOX_UNAVAILABLE`），只能用 `danger-full-access`。两个启动脚本默认保持安全基线（`--cap-drop ALL`、`no-new-privileges`、默认 seccomp）；需要 bwrap 沙箱时用 `DSH_SANDBOX=bwrap` 启动——它会加回 `SYS_ADMIN/SYS_CHROOT/SETUID/SETGID/NET_ADMIN` 并放开 seccomp，这是明显的权限放宽，只在对模型可信、工作区已隔离的部署上使用。是否真能工作还取决于宿主机：在 RHEL 9 + SELinux 的宿主上实测，即使放开这些能力，`cap-drop ALL` 之外的组合仍无法挂载 proc；在 OpenWrt 上取决于内核的 `CONFIG_USER_NS`。启动脚本会打印实际探测结果。
 

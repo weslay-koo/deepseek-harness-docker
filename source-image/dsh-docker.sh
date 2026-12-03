@@ -25,6 +25,8 @@
 #   DSH_MEM_LIMIT  内存上限，默认 2g
 #   DSH_MCP_*         任何 DSH_MCP_ 前缀的变量设置后原样传入容器(自行添加 MCP 时用;镜像不内置 MCP)
 #   DSH_NETWORK         bridge(默认)或 host(个别宿主机工具需要时才用)
+#   DSH_SANDBOX        off(默认):容器安全基线,DSH 的 bash 工具需要 danger-full-access;
+#                      bwrap:放开 seccomp 与命名空间能力,让 bubblewrap 沙箱可用(见 README「沙箱」一节)
 #   DSH_TMP_SIZE        容器 /tmp 大小,默认 512m
 #   DSH_PAPER_READING_TRUSTED_HOSTS  论文阅读 API 的放行地址（逗号分隔 host[:port]）；默认等于公布的地址，留空 = 仅回环
 #   DSH_EXTRA_MOUNTS  额外挂载，空格分隔的 src:dst[:ro]，例如把 MCP 后端目录挂进容器
@@ -186,9 +188,46 @@ image_ready() {
 }
 
 # 归属护栏:容器标签记录它由哪个数据目录管理,避免误删/误用同名的其他实例(2026-12-01 实测曾误删生产容器)
+# 启动后自检沙箱后端,提示 bash 工具需要哪种权限模式(只读探测,不改变配置)
+sandbox_report() {
+	local probe
+	probe=$(docker exec "$NAME" sh -c 'bwrap --ro-bind / / --dev /dev --unshare-pid --proc /proc --die-with-parent -- true >/dev/null 2>&1 && printf bwrap-ok || printf bwrap-unavailable; printf " "; /opt/dsh/native/system/packages/linux-$(uname -m | sed "s/x86_64/x64/; s/aarch64/arm64/")/bin/landlock-run --probe >/dev/null 2>&1 && printf landlock-ok || printf landlock-unavailable' 2>/dev/null || true)
+	case $probe in
+		*bwrap-ok*) say "沙箱: bubblewrap 可用,workspace-write 模式可用" ;;
+		*landlock-ok*) say "沙箱: bubblewrap 不可用,但内核 Landlock 可用,workspace-write 模式可用" ;;
+		*) say "沙箱: bubblewrap 与 Landlock 都不可用 —— DSH 的 bash 工具需要 danger-full-access(会话权限),或用 DSH_SANDBOX=bwrap 启动(见 README「沙箱」)" ;;
+	esac
+}
+
 label_matches() {
 	[[ $(docker inspect -f '{{index .Config.Labels "dsh-docker.data-dir"}}' "$NAME" 2>/dev/null) == "$DIR" ]]
 }
+# 沙箱后端参数。DSH 在 Linux 上按 bubblewrap → Landlock 探测沙箱后端;两者都不可用时 bash 工具拒绝执行
+# workspace-write 模式(SANDBOX_UNAVAILABLE),只能用 danger-full-access。
+#   off  (默认) 保持安全基线:--cap-drop ALL、no-new-privileges、Docker 默认 seccomp。镜像里装有 bubblewrap,
+#        但在这种基线下它无法创建命名空间/挂载 proc;Landlock 是否可用取决于宿主内核(容器与宿主共享内核)。
+#   bwrap 放开运行时限制:保留 no-new-privileges,加回 CAP_SYS_ADMIN/SYS_CHROOT/SETUID/SETGID/NET_ADMIN,
+#        seccomp 用允许 unshare/clone/mount 的配置(DSH_SANDBOX_SECCOMP,缺省则 unconfined)。
+#        这是明显的权限放宽,只在对模型可信、工作区已隔离的部署上使用。
+SANDBOX_ARGS=()
+sandbox_args() {
+	if [[ ${DSH_SANDBOX:-off} == bwrap ]]; then
+		local seccomp=()
+		if [[ -n ${DSH_SANDBOX_SECCOMP:-} ]]; then
+			[[ -f $DSH_SANDBOX_SECCOMP ]] || die "DSH_SANDBOX_SECCOMP 不存在: $DSH_SANDBOX_SECCOMP"
+			seccomp=(--security-opt "seccomp=${DSH_SANDBOX_SECCOMP}")
+		else
+			seccomp=(--security-opt seccomp=unconfined)
+		fi
+		SANDBOX_ARGS=(
+			--cap-drop ALL --cap-add SYS_ADMIN --cap-add SYS_CHROOT --cap-add SETUID --cap-add SETGID --cap-add NET_ADMIN
+			--security-opt no-new-privileges:true "${seccomp[@]}"
+		)
+	else
+		SANDBOX_ARGS=(--cap-drop ALL --security-opt no-new-privileges:true)
+	fi
+}
+
 NET_ARGS=()
 net_args() {
 	if [[ "${DSH_NETWORK:-bridge}" == host && $TUNNEL -eq 0 ]]; then
@@ -204,6 +243,7 @@ net_args() {
 launch() {
 	mcp_args
 	net_args
+	sandbox_args
 	# DSH 在容器内只监听 127.0.0.1:3080，由入口脚本的中继在容器网卡上转发；
 	# 非回环地址访问必须声明 --public-url 与 --trusted-host，否则 Host 围栏返回 403。
 	docker run -d --name "$NAME" \
@@ -214,8 +254,7 @@ launch() {
 		--read-only \
 		--tmpfs "/tmp:rw,noexec,nosuid,nodev,size=${DSH_TMP_SIZE:-512m}" \
 		--shm-size 256m \
-		--cap-drop ALL \
-		--security-opt no-new-privileges:true \
+		"${SANDBOX_ARGS[@]}" \
 		--pids-limit "$PIDS_LIMIT" \
 		--memory "$MEM_LIMIT" \
 		"${MCP_ARGS[@]}" \
@@ -303,6 +342,7 @@ cmd_start() {
 	if ! wait_ready || ! verify_bind; then exit 1; fi
 	trap - EXIT INT TERM HUP
 	print_access
+	sandbox_report
 	say "后台运行中；停止：$0 stop；状态：$0 status"
 }
 
