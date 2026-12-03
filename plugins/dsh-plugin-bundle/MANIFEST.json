@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "name": "dsh-plugin-bundle",
-  "version": "2026-12-03.1",
+  "version": "2026-12-03.2",
   "description": "DSH 插件 + Skill + 安装命令打包，供其他程序构建 Docker 镜像时非交互安装。",
   "dsh": {
     "runtime": ">=0.2.3",
@@ -156,7 +156,8 @@
     "DSH_PAPER_READING_TRUSTED_HOSTS": "comma-separated authorities allowed to call the paper-reading API (dsh-docker.sh defaults it to the published address)"
   },
   "notes": {
-    "mnemon": "dsh-mnemon 核心行(id: mnemon)remoteAccess: trusted-host —— 远程(受信地址)可管理记忆"
+    "mnemon": "dsh-mnemon 核心行(id: mnemon)remoteAccess: trusted-host —— 远程(受信地址)可管理记忆",
+    "dsh-better-sidebar": "0.33.0 for DSH >=0.2.2-rc.3 <0.3.0 (0.32.1 calls connection.requestRejection, removed in rc.2, so every /sidebar/api route returned a headerless 400)"
   },
   "runtimeDependencies": {
     "paper-reading PDF extraction": "python-is-python3 + python3-pip (apt); pdfplumber/pypdf and transitive deps pinned in source-image/requirements-paper-reading.txt and installed via pip into the system site; build-time precheck as the runtime user (import + node spawnSync) and real extraction smoke (source-image/fixtures/pdf-smoke.mjs)",

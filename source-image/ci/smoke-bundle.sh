@@ -145,6 +145,14 @@ pr_trusted="$(pr_code dsh.test:3080)"; pr_untrusted="$(pr_code evil.test:3080)"
 [ "${pr_untrusted}" = "403" ] || fail "paper-reading API via untrusted host returned ${pr_untrusted} (expected 403)"
 echo "trusted=${pr_trusted} untrusted=${pr_untrusted}"
 
+step "better-sidebar file tree API works (plugin matches the host connection API)"
+# dsh-better-sidebar 0.32.1 的围栏调用 connection.requestRejection(0.2.2-rc.2 起已移除),所有 /sidebar/api/* 都会
+# 变成空正文的 400,右侧边栏「文件」面板打不开 md。插件版本与宿主不匹配时这里会失败。
+sb_post() { curl --silent --cookie "${jar}" -H "Origin: ${base}" -H 'Content-Type: application/json' -m 15 --data "$2" "${base}/sidebar/api/$1"; }
+sb_post session.cwd '{"sessionId":"smoke"}' | grep -q '"ok":true' || fail "sidebar session.cwd failed: $(sb_post session.cwd '{"sessionId":"smoke"}' | head -c 200)"
+sb_post fs.trees '{"sessionId":"smoke","paths":["/workspace"]}' | grep -q '"levels"' || fail "sidebar fs.trees failed (plugin/host API mismatch?): $(sb_post fs.trees '{"sessionId":"smoke","paths":["/workspace"]}' | head -c 200)"
+echo "sidebar session.cwd + fs.trees ok"
+
 step "todo-panel API mounted and fenced"
 code="$(curl --silent --output /dev/null --cookie "${jar}" --write-out '%{http_code}' -H "Origin: ${base}" "${base}/todo/api")"
 [ "${code}" = "405" ] || fail "GET /todo/api with session: expected 405 (method-error), got ${code}"

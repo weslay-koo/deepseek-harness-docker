@@ -143,6 +143,7 @@ sh scripts/scan-secrets.sh seed
 
 | 日期 | 文件 | 修改 | 原因 |
 |---|---|---|---|
+| 2026-12-03 | `dsh-better-sidebar` 0.32.1 → **0.33.0** | 升级到与 DSH 0.2.2-rc.3+ 匹配的版本 | 右侧边栏「文件」面板打开 md 报 `HTTP 400`，文件树为空。根因：0.32.1 的围栏调用 `ctx.connection.requestRejection`，该方法自 0.2.2-rc.2 起已移除（见 DSH 升级指南 connection-page-peer），围栏抛 `TypeError` 被 webServer 兜底成空正文的 400，**所有** `/sidebar/api/*` 路由都受影响；0.33.0 的 `fence` 兼容 `admit` 新 API。实测升级后 `fs.trees`/`fs.read`/`git.status` 全部 200，中英文文件名的 md 均可打开 |
 | 2026-12-03 | 镜像：字体（`fonts-noto-cjk`、`fonts-liberation`、`fonts-crosextra-carlito`、`fonts-dejavu-core` + `fontconfig` 别名规则）、`poppler-utils`、`bubblewrap`、`file`；Python Office 库锁定在 `source-image/requirements-office.txt` | 按《DSH Office 任务缺失组件与工具链清单》：OFFICE-01/02/03、TOOL-01、SAND-01（镜像侧）；构建期以 `node` 预检 + 真实 CJK 转换冒烟（`fixtures/office-smoke.sh`）；启动脚本新增 `DSH_SANDBOX=bwrap` 与沙箱自检 | 指南 5.1–5.4、6.1–6.3 |
 | 2026-12-02 | `dsh-paper-reading 0.1.31-patched`（替换 0.1.30） | LLM 流的 `finish` 原因为 `error`/`aborted` 时抛出原始错误；空输出/空正文一律判失败，不再写成 `done`；PDF 提取错误按码分类（解释器缺失 / 依赖缺失 / 文件不存在 / 解析失败 / 无文本 / 超时）；工具说明与 agent 指引改为“本地 PDF/HTML”；行尾连字符合并 | 按《DSH 论文阅读插件环境问题与 Docker 镜像修复指南》：P0 空输出假成功、P1 错误提示混同、P1 说明与实现不一致、P2 提取质量 |
 | 2026-12-02 | 镜像：`source-image/requirements-paper-reading.txt` 锁定 Python 依赖（含传递依赖）；构建期以运行用户做导入 + Node `spawn('python')` 硬性预检，并用插件自己的 `fetchPaperContent` 对夹具 PDF 做真实提取；入口脚本启动期轻量预检并提示预置插件版本；启动脚本新增 `upgrade-preset-plugins`；smoke 增加真实提取、错误分类、受信任/未受信任 Host（200/403）检查 | 指南 ENV-02/03/04/05/06 |
