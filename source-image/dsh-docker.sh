@@ -16,7 +16,7 @@
 #   ./dsh-docker.sh log [-f]
 #   ./dsh-docker.sh load                          # 从本目录的 tar 导入镜像（start 时会自动做）
 #   ./dsh-docker.sh reset-profile                 # 备份并移走 profiles/packages/skills,下次 start 重新播种(bundle 镜像)
-#   ./dsh-docker.sh upgrade-preset-plugins       # 只升级已有 profile 里的本地补丁插件/tar 包/Skill,保留配置、会话与论文库
+#   ./dsh-docker.sh upgrade-preset-plugins       # 把已有 profile 的预置插件对齐到镜像版本(本地补丁插件 + npm 预置插件),保留配置、会话与论文库
 #
 # 环境变量：
 #   DSH_WEB_IP     绑定地址；未设置时取默认路由的源地址；--tunnel 时为 127.0.0.1
@@ -395,7 +395,10 @@ cmd_upgrade_preset_plugins() {
 	image_ready || die "镜像不在本地：$IMAGE（先 docker pull 或 start 一次）"
 	local stamp backup
 	stamp="$(date +%Y%m%d-%H%M%S)"; backup="$HOME_DIR/.backup-before-upgrade-$stamp"
-	say "以 uid 1000 执行；旧插件目录先备份到 $backup"
+	say "以 uid 1000 执行；旧插件目录与 profile package.json 先备份到 $backup"
+	# $backup 是宿主机路径;容器里 DSH_HOME 挂在 /home/node/.dsh,备份目录要换算成容器内路径
+	local backup_in_container="/home/node/.dsh/${backup#"$HOME_DIR"/}"
+	# 1) 本地补丁插件目录、tar 包、Skill：直接用镜像内置的副本替换
 	docker run --rm --entrypoint sh \
 		--mount "type=bind,src=$HOME_DIR,dst=/home/node/.dsh" \
 		"$IMAGE" -c '
@@ -413,7 +416,35 @@ cmd_upgrade_preset_plugins() {
 			[ -d "$SEED/packages" ] && { mkdir -p "$H/packages"; cp -a "$SEED/packages/." "$H/packages/"; }
 			if [ -d "$SEED/skills" ]; then mkdir -p "$H/skills"; cp -a "$SEED/skills/." "$H/skills/"; fi
 			cp -a "$SEED/BUILD_INFO.json" "$H/BUILD_INFO.json" 2>/dev/null || true
-		' sh "$backup"
+			[ -f "$H/profiles/web/package.json" ] && cp -a "$H/profiles/web/package.json" "$bk/profile-package.json"
+		' sh "$backup_in_container"
+	# 2) npm 预置插件:把 profile 的 package.json 对齐到镜像预设里声明的版本(只动预设有且 profile 也有的包;
+	#    用户自己额外安装的插件不改),然后在该 profile 里 pnpm install。需要网络访问 registry。
+	docker run --rm --entrypoint sh \
+		--mount "type=bind,src=$HOME_DIR,dst=/home/node/.dsh" \
+		"$IMAGE" -c '
+			set -eu
+			SEED=/opt/dsh-plugins; H=/home/node/.dsh
+			P="$H/profiles/web"; S="$SEED/profiles/web"
+			pnpm --version >/dev/null 2>&1 || true
+			changed=$(node -e "
+				const fs = require(\"fs\");
+				const seed = JSON.parse(fs.readFileSync(\"$S/package.json\", \"utf8\")).dependencies || {};
+				const prof = JSON.parse(fs.readFileSync(\"$P/package.json\", \"utf8\"));
+				const deps = prof.dependencies ||= {};
+				let n = 0;
+				for (const [name, want] of Object.entries(seed)) {
+					if (!(name in deps) || String(deps[name]) === String(want)) continue;
+					console.log(\"[upgrade] \" + name + \": \" + deps[name] + \" -> \" + want); deps[name] = want; n++;
+				}
+				if (n) fs.writeFileSync(\"$P/package.json\", JSON.stringify(prof, null, 2) + \"\\n\");
+				process.exit(n ? 0 : 3);
+			") || { echo "[upgrade] npm 预置插件版本已与镜像一致，无需 pnpm install"; exit 0; }
+			echo "$changed"
+			echo "[upgrade] 运行 pnpm install 以应用版本变化（需要访问 registry）"
+			(cd "$P" && pnpm install --no-frozen-lockfile --reporter=append-only 2>&1 | grep -vE "^\s*$|Progress" | tail -n 8)
+			node -e "const fs=require(\"fs\");const p=\"$P/node_modules/dsh-better-sidebar/package.json\";if(fs.existsSync(p))console.log(\"[upgrade] dsh-better-sidebar now:\",JSON.parse(fs.readFileSync(p,\"utf8\")).version)"
+		'
 	say "完成。若容器正在运行，执行 stop && start 使新代码生效"
 }
 
