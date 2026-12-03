@@ -143,6 +143,7 @@ sh scripts/scan-secrets.sh seed
 
 | 日期 | 文件 | 修改 | 原因 |
 |---|---|---|---|
+| 2026-12-03 | `source-image/upgrade-preset-step2.sh`（新）、两套启动脚本的 `upgrade-preset-plugins` | 改为**离线**升级：直接同步镜像预设装好的 `node_modules`，不再在设备上 `pnpm install`；末尾硬性断言版本一致 | 设备网络差，`pnpm install` 对 registry 的单个请求可达数分钟甚至失败；旧写法 `pnpm … \| tail` 吞掉了失败，留下“`package.json` 已声明 0.33.0、`node_modules` 仍是 0.32.1”的半成品，侧边栏依旧 400 |
 | 2026-12-03 | `dsh-better-sidebar` 0.32.1 → **0.33.0** | 升级到与 DSH 0.2.2-rc.3+ 匹配的版本 | 右侧边栏「文件」面板打开 md 报 `HTTP 400`，文件树为空。根因：0.32.1 的围栏调用 `ctx.connection.requestRejection`，该方法自 0.2.2-rc.2 起已移除（见 DSH 升级指南 connection-page-peer），围栏抛 `TypeError` 被 webServer 兜底成空正文的 400，**所有** `/sidebar/api/*` 路由都受影响；0.33.0 的 `fence` 兼容 `admit` 新 API。实测升级后 `fs.trees`/`fs.read`/`git.status` 全部 200，中英文文件名的 md 均可打开 |
 | 2026-12-03 | 镜像：字体（`fonts-noto-cjk`、`fonts-liberation`、`fonts-crosextra-carlito`、`fonts-dejavu-core` + `fontconfig` 别名规则）、`poppler-utils`、`bubblewrap`、`file`；Python Office 库锁定在 `source-image/requirements-office.txt` | 按《DSH Office 任务缺失组件与工具链清单》：OFFICE-01/02/03、TOOL-01、SAND-01（镜像侧）；构建期以 `node` 预检 + 真实 CJK 转换冒烟（`fixtures/office-smoke.sh`）；启动脚本新增 `DSH_SANDBOX=bwrap` 与沙箱自检 | 指南 5.1–5.4、6.1–6.3 |
 | 2026-12-02 | `dsh-paper-reading 0.1.31-patched`（替换 0.1.30） | LLM 流的 `finish` 原因为 `error`/`aborted` 时抛出原始错误；空输出/空正文一律判失败，不再写成 `done`；PDF 提取错误按码分类（解释器缺失 / 依赖缺失 / 文件不存在 / 解析失败 / 无文本 / 超时）；工具说明与 agent 指引改为“本地 PDF/HTML”；行尾连字符合并 | 按《DSH 论文阅读插件环境问题与 Docker 镜像修复指南》：P0 空输出假成功、P1 错误提示混同、P1 说明与实现不一致、P2 提取质量 |

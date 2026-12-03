@@ -107,7 +107,7 @@ docker logs dsh-source 2>&1 | grep -E 'dsh-seed|dsh web:'   # 播种日志 + 带
 - **安全基线**：根文件系统只读、`/tmp` noexec tmpfs、`--cap-drop ALL`、`no-new-privileges`、pids/内存上限；有 firewalld 时自动放行/收回端口。
 - **MCP**：镜像不内置任何 MCP；需要时按方案包 README 自行添加静态配置行，后端用 `DSH_EXTRA_MOUNTS` 挂进容器、变量用 `DSH_MCP_*` 透传。
 - **论文阅读**：API 默认只接受回环请求，脚本默认放行公布地址（`DSH_PAPER_READING_TRUSTED_HOSTS`，留空 = 仅回环）。
-- **已有 profile 的升级**：入口脚本不会覆盖已有 profile；镜像改了插件代码时执行 `upgrade-preset-plugins`（只替换本地补丁插件、tar 包与 Skill，保留配置/会话/论文库），或 `reset-profile` 完全重新播种。
+- **已有 profile 的升级**：入口脚本不会覆盖已有 profile；镜像改了插件版本/代码时执行 `upgrade-preset-plugins`——把镜像预设里**装好的** `node_modules`、`pnpm-workspace.yaml` 同步到 profile，`package.json` 以预设版本为准并合并回用户自装的依赖，全程离线（只有存在用户自装插件时才为它们跑一次 `pnpm install`）；最后硬性断言每个预置插件的实际版本与镜像一致，失败则非零退出并回滚 `package.json`。需要 `upgrade-preset-step2.sh` 与脚本同目录。或 `reset-profile` 完全重新播种。
 - **构建期的 apt/pip 访问**：`apt-get`/`pip` 在构建期访问 Debian 与 PyPI 源；runner 偶发镜像拉取失败会让单个 job 失败（其余 job 不受影响），重新触发即可，镜像内容不受影响。
 - **论文阅读的 Python 依赖**：由 `source-image/requirements-paper-reading.txt` 锁定并在构建期以运行用户预检（导入 + Node `spawn('python')` + 真实 PDF 提取冒烟），不依赖插件的静默 `postinstall`。
 
@@ -117,6 +117,7 @@ cp dsh-docker.env.example dsh-docker.env && chmod 600 dsh-docker.env   # 按需�
 ./dsh-docker.sh start            # 后台启动并打印带 token 的登录链接；首次会自动 docker pull
 ./dsh-docker.sh status | url | log | stop
 ./dsh-docker.sh reset-profile    # 备份并移走 profiles/packages/skills，下次 start 重新播种（bundle 镜像）
+./dsh-docker.sh upgrade-preset-plugins   # 已有 profile 的预置插件对齐到镜像版本(离线:直接同步镜像装好的 node_modules;仅当有用户自装插件时才联网)
 ```
 
 命令行参数 `-p PORT`、`--tunnel` 优先于配置文件。`docker save` 对 containerd 存储里已解包的拉取镜像会写出残缺归档，离线导入请用 CI 的 Artifact 或 `docker build --output type=docker,dest=…` 导出。
