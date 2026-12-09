@@ -1,8 +1,8 @@
 name: Upstream DSH version watch
 
+# 每日定时检查已在本 fork 中停用（2026-12-09）：fork 默认关闭 Issues，发现新版本后无法创建提醒 issue，
+# 每天都会以失败告终。需要检查上游版本时，在 Actions 页面手动运行本工作流。
 on:
-  schedule:
-    - cron: "23 1 * * *"
   workflow_dispatch:
 
 permissions:
