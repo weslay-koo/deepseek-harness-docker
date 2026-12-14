@@ -77,16 +77,26 @@ token="$(wait_ready "${port}")"
 base="http://127.0.0.1:${port}"
 logs="$(docker logs "${cid}" 2>&1 || true)"
 grep -q '首次启动' <<<"${logs}" || fail "seeding did not run on an empty DSH_HOME"
+# 期望值取自预设清单本身,不写死数字:调整预设里的插件后这份冒烟测试无需同步修改。
+preset_manifest="plugins/dsh-plugin-bundle/seed/profiles/web/package.json"
+[ -f "${preset_manifest}" ] || fail "run this smoke from the repository root: ${preset_manifest} not found"
+want_bundles="$(node -e 'console.log(require("./'"${preset_manifest}"'").dsh.profile.bundles.length)')"
 bundles="$(docker exec "${cid}" node -e 'console.log(require(process.env.DSH_HOME + "/profiles/web/package.json").dsh.profile.bundles.length)')"
-[ "${bundles}" = "15" ] || fail "expected 15 bundles in the seeded profile, got ${bundles}"
+[ "${bundles}" = "${want_bundles}" ] || fail "expected ${want_bundles} bundles in the seeded profile, got ${bundles}"
 docker exec "${cid}" sh -c 'test -f "$DSH_HOME/skills/tech-doc-style-chinese/SKILL.md" && test -f "$DSH_HOME/BUILD_INFO.json"' || fail "seeded DSH_HOME lacks the skill or BUILD_INFO.json"
-echo "seeded 15 bundles + skill"
+echo "seeded ${want_bundles} bundles + skill"
 
 step "all plugins activated"
+# DSH 启动时的三类故障措辞(0.2.x 与 0.3.0-rc.1 一致,见 dsh-app-boot):
+#   "N entry did not activate" / "pending (waiting for ...)"  插件加载后未能激活;
+#   "disabling profile plugin <行>: <原因>"                   版本要求(engines.dsh)不接受当前 DSH,该行被停用;
+#   "skipping profile bundle <包>: <原因>"                    整个 bundle 被跳过。
+# 后两类在升级 DSH 后最常见,必须一并检查,否则缺少插件的镜像也会通过冒烟。
+activated_pattern='did not activate|pending \(waiting for|disabling profile plugin|skipping profile bundle'
 logs="$(docker logs "${cid}" 2>&1 || true)"
-if grep -qE 'did not activate|pending \(waiting for service' <<<"${logs}"; then
-  grep -E 'did not activate|pending \(waiting for service' <<<"${logs}" >&2 || true
-  fail "some plugin did not activate"
+if grep -qE "${activated_pattern}" <<<"${logs}"; then
+  grep -E "${activated_pattern}" <<<"${logs}" >&2 || true
+  fail "some plugin did not activate or was refused (see lines above)"
 fi
 echo "no pending or failed plugin entries"
 
