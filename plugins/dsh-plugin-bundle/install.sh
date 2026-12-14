@@ -95,6 +95,9 @@ run mkdir -p "$TARGET" "$PROFILE_DIR" "$PACKAGES_DIR" "$TARGET/skills"
 run cp -a "$SEED/packages/." "$PACKAGES_DIR/"
 run cp -a "$SEED/skills/." "$TARGET/skills/"
 run cp -a "$SEED/profiles/web/." "$PROFILE_DIR/"
+# MANIFEST 随镜像分发:upgrade-preset-plugins 从 <prefix>/MANIFEST.json 读取 retiredPlugins(早期预置、现已停用的插件),
+# 据此把这类插件与用户自装的区分开。只把预设清单复制进去,不含方案包的脚本与文档。
+run cp -a "$HERE/MANIFEST.json" "$TARGET/MANIFEST.json"
 
 # 本包用相对规格 file:../../packages/*.tgz（profile 在 <prefix>/profiles/web）
 # 因此不需要改写路径，prefix 可任意指定。
