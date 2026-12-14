@@ -7,7 +7,22 @@ here="$(cd "$(dirname "$0")" && pwd)"
 mkdir -p "$dir"
 python3 "$here/office-smoke.py" "$dir" >/dev/null
 node --input-type=module - "$dir" <<'NODE'
-import { createConverter } from '/opt/dsh/node_modules/.pnpm/@deepseek-ai+libreoffice-kit@0.2.4/node_modules/@deepseek-ai/libreoffice-kit/lib/index.js'
+// 按包名从依赖它的 DSH 工作区包解析,不写 .pnpm 存储路径:那条路径带依赖版本号(libreoffice-kit@0.2.4),
+// DSH 升级后版本变化(0.3.0-rc.1 为 0.2.5),写死路径会让构建期的这一步失败。
+// createRequire 只用来把包名解析成路径;加载用动态 import,这样 CommonJS 与 ES 模块两种包都能用。
+import { createRequire } from 'node:module'
+import { pathToFileURL } from 'node:url'
+import { existsSync } from 'node:fs'
+const candidates = [
+  '/opt/dsh/packages/document/office-kit',
+  '/opt/dsh/packages/bundle/web-app',
+  '/opt/dsh/packages/experimental/app-cast',
+  '/opt/dsh/packages/experimental/frame-forwarding',
+]
+const base = candidates.find((dir) => existsSync(`${dir}/node_modules/@deepseek-ai/libreoffice-kit/package.json`))
+if (!base) throw new Error('@deepseek-ai/libreoffice-kit not found under any DSH workspace package that depends on it')
+const libreofficeKit = await import(pathToFileURL(createRequire(`${base}/package.json`).resolve('@deepseek-ai/libreoffice-kit')).href)
+const createConverter = libreofficeKit.createConverter ?? libreofficeKit.default?.createConverter
 const dir = process.argv[2]
 const conv = await createConverter({ timeoutMs: 240_000 })
 try {
