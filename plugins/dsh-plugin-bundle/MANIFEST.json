@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "name": "dsh-plugin-bundle",
-  "version": "2026-12-14.1",
+  "version": "2026-12-14.2",
   "description": "DSH 插件 + Skill + 安装命令打包，供其他程序构建 Docker 镜像时非交互安装。",
   "dsh": {
     "runtime": ">=0.2.3",
@@ -104,11 +104,11 @@
     },
     {
       "name": "@dsh-local/paper-search",
-      "spec": "file:../../packages/dsh-local-paper-search-0.4.1.tgz",
-      "file": "seed/packages/dsh-local-paper-search-0.4.1.tgz",
-      "sha256": "2b6e968f0ec5422d9495d3b53288e9ab7ccdec5a479ada4ce7b2b7676a00aa06",
+      "spec": "file:../../packages/dsh-local-paper-search-0.4.2.tgz",
+      "file": "seed/packages/dsh-local-paper-search-0.4.2.tgz",
+      "sha256": "4c8b86f9fb9cb09f9bc1beb88305f1279a93d139cf2a0e016d3649f0ab6abb6f",
       "license": "AGPL-3.0-only",
-      "source": "dsh-skills a6c0771 (user, built 2026-12-14)"
+      "source": "dsh-skills e2e7233 (user, packed 2026-12-14)"
     }
   ],
   "skills": [
@@ -181,7 +181,7 @@
   "notes": {
     "mnemon": "dsh-mnemon 核心行(id: mnemon)remoteAccess: trusted-host —— 远程(受信地址)可管理记忆",
     "dsh-better-sidebar": "0.33.0 for DSH >=0.2.2-rc.3 <0.3.0 (0.32.1 calls connection.requestRejection, removed in rc.2, so every /sidebar/api route returned a headerless 400)",
-    "paper-search": "0.4.1 adapts to dsh 0.3.0-rc.1: ctx.tools.get() throws outside a Session's agent there, so the plugin keeps its own registrations and offers them as the paperSearchTools service. Replaces dsh-paper-reading. AGPL-3.0-only.",
+    "paper-search": "0.4.2 (2026-12-14): research sets are filed under the conversation's workspace; reading pages load KaTeX 0.16.9 and Mermaid 10.9.1 from the plugin's own copies (runtime dependencies installed by pnpm, both MIT) instead of a CDN. Keeps the dsh 0.3.0-rc.1 adaptation of 0.4.1: the plugin keeps its own tool registrations and offers them as the paperSearchTools service, because ctx.tools.get() throws outside a Session's agent there. Replaces dsh-paper-reading. AGPL-3.0-only.",
     "paper-reader": "0.1.2 reads its catalog tools from the paperSearchTools service of paper-search (dsh 0.3.0-rc.1).",
     "better-sidebar": "0.35.1 for DSH 0.3.0-rc.1 (engines.dsh >=0.3.0-rc.1 <0.4.0). 0.33.0 and earlier cap below 0.3.0, so the preset no longer loads on 0.2.x.",
     "dsh-context": "0.95.0 (engines.dsh includes >=0.3.0-rc.1)."
