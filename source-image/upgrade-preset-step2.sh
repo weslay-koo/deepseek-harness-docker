@@ -18,19 +18,28 @@ bk="$1"
 P="$H/profiles/web"; S="$SEED/profiles/web"
 
 # 1) 分析 profile 与预设的依赖差异,写一份小报告(避免用管道/命令替换解析 node 的多行输出)
+#    profile 里有、而预设里没有的依赖分为两类:
+#      retired:早期预置提供、现在的预设已不再提供的插件(MANIFEST 的 retiredPlugins)。它们曾由预设播种进 profile,
+#               不是用户自己装的;升级时自动移除(其功能已由别的插件接替,同时启用会冲突)。
+#      user   :其余的依赖,视为用户自装,予以保留。
 node -e '
   const fs = require("fs");
-  const [S, P, out] = process.argv.slice(1);
+  const [S, P, M, out] = process.argv.slice(1);
   const seed = JSON.parse(fs.readFileSync(S + "/package.json", "utf8")).dependencies || {};
   const prof = JSON.parse(fs.readFileSync(P + "/package.json", "utf8"));
   const deps = prof.dependencies || {};
-  const user = Object.entries(deps).filter(([n]) => !(n in seed));
+  let retiredNames = [];
+  try { retiredNames = (JSON.parse(fs.readFileSync(M, "utf8")).retiredPlugins || []).map(x => x.name); } catch (e) { retiredNames = []; }
+  const extra = Object.entries(deps).filter(([n]) => !(n in seed));
+  const retired = extra.filter(([n]) => retiredNames.includes(n));
+  const user = extra.filter(([n]) => !retiredNames.includes(n));
   const changed = Object.entries(deps).filter(([n, v]) => n in seed && String(v) !== String(seed[n])).map(([n, v]) => n + ": " + v + " -> " + seed[n]);
-  fs.writeFileSync(out, JSON.stringify({ user, changed }));
-' "$S" "$P" /tmp/upgrade-report.json
+  fs.writeFileSync(out, JSON.stringify({ user, retired, changed }));
+' "$S" "$P" "$SEED/MANIFEST.json" /tmp/upgrade-report.json
 node -e '
   const r = JSON.parse(require("fs").readFileSync("/tmp/upgrade-report.json", "utf8"));
   for (const c of r.changed) console.log("[upgrade] " + c);
+  for (const [n, v] of r.retired) console.log("[upgrade] 移除已停用的预置插件: " + n + " (" + v + ")");
   console.log("[upgrade] 用户自装依赖: " + (r.user.length ? r.user.map(x => x[0]).join(", ") : "(无)"));
 '
 user_deps=$(node -e 'console.log(JSON.stringify(JSON.parse(require("fs").readFileSync("/tmp/upgrade-report.json","utf8")).user))')
@@ -41,15 +50,26 @@ rm -rf "$P/node_modules"; mv "$P/node_modules.new" "$P/node_modules"
 cp -a "$S/pnpm-workspace.yaml" "$P/pnpm-workspace.yaml"
 
 # 3) package.json:预设声明的版本为准,再合并回用户自装的依赖项(保留 profile 的其余字段)
+#    已停用的预置插件不再合并回来,并从 bundles 列表里移除(它的包已不在依赖里,留着会让 DSH 启动时找不到)
+retired_deps=$(node -e 'console.log(JSON.stringify(JSON.parse(require("fs").readFileSync("/tmp/upgrade-report.json","utf8")).retired.map(x => x[0])))')
 node -e '
   const fs = require("fs");
-  const [S, P, user] = process.argv.slice(1);
+  const [S, P, user, retired] = process.argv.slice(1);
   const seed = JSON.parse(fs.readFileSync(S + "/package.json", "utf8"));
   const prof = JSON.parse(fs.readFileSync(P + "/package.json", "utf8"));
   prof.dependencies = { ...seed.dependencies, ...Object.fromEntries(JSON.parse(user)) };
   // 预设的 dsh.profile.bundles 等字段以 profile 现有为准,不从预设覆盖
+  const gone = JSON.parse(retired);
+  const bundles = prof.dsh && prof.dsh.profile && Array.isArray(prof.dsh.profile.bundles) ? prof.dsh.profile.bundles : [];
+  const kept = bundles.filter((b) => !gone.includes(b));
+  if (kept.length !== bundles.length) { prof.dsh.profile.bundles = kept; console.log("[upgrade] bundles: " + bundles.length + " -> " + kept.length); }
   fs.writeFileSync(P + "/package.json", JSON.stringify(prof, null, 2) + "\n");
-' "$S" "$P" "$user_deps"
+' "$S" "$P" "$user_deps" "$retired_deps"
+# 已停用插件的安装目录与它在 pnpm-workspace.yaml 里的构建许可一并清掉
+for n in $(node -e 'for (const x of JSON.parse(process.argv[1])) console.log(x[0])' "$retired_deps"); do
+  rm -rf "$P/node_modules/$n" "$P/node_modules/@*/$(basename "$n")"
+  sed -i "/[\"']${n}@\|[\"']${n}[\"']/d" "$P/pnpm-workspace.yaml" 2>/dev/null || true
+done
 
 # 4) 有用户自装插件时,只为它们补装依赖(需要联网);没有则完全离线
 if [ "$user_deps" != "[]" ]; then

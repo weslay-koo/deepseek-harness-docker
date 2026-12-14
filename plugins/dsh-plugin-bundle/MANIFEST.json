@@ -184,12 +184,27 @@
     "paper-search": "0.4.2 (2026-12-14): research sets are filed under the conversation's workspace; reading pages load KaTeX 0.16.9 and Mermaid 10.9.1 from the plugin's own copies (runtime dependencies installed by pnpm, both MIT) instead of a CDN. Keeps the dsh 0.3.0-rc.1 adaptation of 0.4.1: the plugin keeps its own tool registrations and offers them as the paperSearchTools service, because ctx.tools.get() throws outside a Session's agent there. Replaces dsh-paper-reading. AGPL-3.0-only.",
     "paper-reader": "0.1.2 reads its catalog tools from the paperSearchTools service of paper-search (dsh 0.3.0-rc.1).",
     "better-sidebar": "0.35.1 for DSH 0.3.0-rc.1 (engines.dsh >=0.3.0-rc.1 <0.4.0). 0.33.0 and earlier cap below 0.3.0, so the preset no longer loads on 0.2.x.",
-    "dsh-context": "0.95.0 (engines.dsh includes >=0.3.0-rc.1)."
+    "dsh-context": "0.95.0 (engines.dsh includes >=0.3.0-rc.1).",
+    "retiredPlugins": "Plugins an earlier preset shipped that the current preset no longer ships. upgrade-preset-plugins removes them from an existing profile automatically; a dependency that was never preset is treated as user-installed and kept."
   },
   "runtimeDependencies": {
     "paper-reading PDF extraction": "python-is-python3 + python3-pip (apt); pdfplumber/pypdf and transitive deps pinned in source-image/requirements-paper-reading.txt and installed via pip into the system site; build-time precheck as the runtime user (import + node spawnSync) and real extraction smoke (source-image/fixtures/pdf-smoke.mjs)",
     "office": "fontconfig + fonts-noto-cjk/dejavu-core/liberation/crosextra-carlito + fontconfig aliases (source-image/fontconfig/99-dsh-office-aliases.conf); poppler-utils; bubblewrap; file; python-docx/python-pptx/openpyxl/lxml pinned in source-image/requirements-office.txt (pip, system site)",
     "paper-search": "@napi-rs/canvas 0.1.80 (prebuilt per platform incl. linux-arm64-gnu) and pdf-parse 2.4.5, installed through pnpm"
   },
-  "dshVersion": "0.3.0-rc.1"
+  "dshVersion": "0.3.0-rc.1",
+  "retiredPlugins": [
+    {
+      "name": "dsh-paper-reading",
+      "versions": [
+        "0.1.28-patched",
+        "0.1.29-patched",
+        "0.1.30-patched",
+        "0.1.31-patched"
+      ],
+      "replacedBy": "@dsh-local/paper-search",
+      "retiredIn": "2026-12-11.1",
+      "reason": "The reading feature moved into @dsh-local/paper-search. Both register the same tools, so they must not be enabled together."
+    }
+  ]
 }

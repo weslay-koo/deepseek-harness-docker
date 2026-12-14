@@ -421,7 +421,7 @@ STEP1
 		--mount "type=bind,src=$HOME_DIR,dst=/home/node/.dsh" \
 		-e SEED=/opt/dsh-plugins -e H=/home/node/.dsh \
 		"$IMAGE" -s -- "$backup_in_container" < "$step2"; then
-		die "预置插件升级失败（见上方日志）。容器未改动；修复网络后重试，或用 reset-profile 完全重新播种"
+		die "预置插件升级失败（见上方日志）。容器未改动；按上方日志中的错误处理后重试，或用 reset-profile 完全重新播种"
 	fi
 	say "完成。若容器正在运行，执行 stop && start 使新代码生效"
 }
