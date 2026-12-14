@@ -1,0 +1,256 @@
+name: Build DSH source image
+
+# 从上游源码(按 commit 固定)构建无桌面 DSH 镜像。构建上下文是仓库根目录:预设插件在 plugins/dsh-plugin-bundle/,
+# 任何人克隆仓库后执行 `docker build -f source-image/Dockerfile .` 即可得到预装预设插件的镜像(默认目标 bundle)。
+# 变体 × 架构共 4 个 job,各自在原生 runner 上
+# 独立构建、推送并做 smoke,最后合并为多架构 tag:
+#   runtime  纯净运行时                        dsh-source:<version>-<arch>
+#   bundle   预装 dsh-plugin-bundle(默认目标)  dsh-source:<version>-bundle-<arch>
+# 每个 job 只做一次构建:同一 job 内连做两次构建会因 runner 磁盘被 builder 阶段占满而立刻失败(run #21–#23)。
+#
+# 触发:
+#   - push 到 main,且改动 source-image/** 或本文件
+#   - workflow_dispatch(手动指定上游 commit 与镜像 tag)
+#
+# 排障:匿名 API 读不到 job 日志,但能读 check-run annotations;构建失败时日志尾部会写成 ::error:: 注解,
+# 磁盘占用写成 ::notice:: 注解。GET /repos/<owner>/<repo>/check-runs/<job_id>/annotations
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "source-image/**"
+      - ".github/workflows/build-dsh-source-image.yml"
+  workflow_dispatch:
+    inputs:
+      dsh_ref:
+        description: "上游 commit(dsh-v0.3.0-rc.1 为 bb6cdc38265d7e445b9ae6e18ff025cc918a9b87)"
+        required: true
+        default: "bb6cdc38265d7e445b9ae6e18ff025cc918a9b87"
+      dsh_version:
+        description: "镜像 tag,等于上游版本号"
+        required: true
+        default: "0.3.0-rc.1"
+      require_landlock:
+        description: "landlock-run 缺失时让 smoke 失败"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: dsh-source-image
+  cancel-in-progress: false
+
+# 显式 bash = `bash --noprofile --norc -eo pipefail {0}`:默认的 `bash -e {0}` 没有 pipefail,
+# `cmd | tee log` 会永远返回 0,把构建/推送/smoke 的失败全部吞掉(run #24–#31 的“成功”即由此而来)。
+defaults:
+  run:
+    shell: bash
+
+env:
+  IMAGE: ghcr.io/${{ github.repository }}/dsh-source
+
+jobs:
+  plan:
+    name: resolve inputs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      ref: ${{ steps.p.outputs.ref }}
+      version: ${{ steps.p.outputs.version }}
+      require_landlock: ${{ steps.p.outputs.require_landlock }}
+    steps:
+      - id: p
+        env:
+          IN_REF: ${{ inputs.dsh_ref }}
+          IN_VERSION: ${{ inputs.dsh_version }}
+          IN_RL: ${{ inputs.require_landlock }}
+        run: |
+          echo "ref=${IN_REF:-bb6cdc38265d7e445b9ae6e18ff025cc918a9b87}" >> "$GITHUB_OUTPUT"
+          echo "version=${IN_VERSION:-0.3.0-rc.1}" >> "$GITHUB_OUTPUT"
+          echo "require_landlock=${IN_RL:-false}" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: build ${{ matrix.variant }} ${{ matrix.arch }}
+    needs: plan
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { variant: runtime, platform: linux/amd64, arch: amd64, runner: ubuntu-24.04 }
+          - { variant: bundle, platform: linux/amd64, arch: amd64, runner: ubuntu-24.04 }
+          - { variant: runtime, platform: linux/arm64, arch: arm64, runner: ubuntu-24.04-arm }
+          - { variant: bundle, platform: linux/arm64, arch: arm64, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 150
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      PLATFORM: ${{ matrix.platform }}
+      ARCH: ${{ matrix.arch }}
+      TAG: ghcr.io/${{ github.repository }}/dsh-source:${{ needs.plan.outputs.version }}${{ matrix.variant == 'bundle' && '-bundle' || '' }}-${{ matrix.arch }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Free disk space and report
+        run: |
+          sudo rm -rf /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/share/dotnet /usr/local/.ghcup 2>/dev/null || true
+          docker system prune -af >/dev/null 2>&1 || true
+          avail=$(df -h / | awk 'NR==2 {print $4}')
+          echo "::notice title=disk before build (${{ matrix.variant }} ${{ matrix.arch }})::/ available ${avail}"
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push ${{ matrix.variant }} (${{ matrix.arch }})
+        run: |
+          # 先 --load 进本机镜像再用 docker push:buildx 的 registry exporter 对 bundle 目标不产出任何导出(run #21–#29),
+          # 改为守护进程推送,smoke 也直接用本机镜像。
+          log="build-${{ matrix.variant }}-${ARCH}.log"
+          if docker buildx build \
+            --target ${{ matrix.variant }} --platform "$PLATFORM" --load --progress=plain \
+            --tag "$TAG" \
+            --build-arg "DSH_REF=${{ needs.plan.outputs.ref }}" --build-arg "DSH_VERSION=${VERSION}" \
+            --cache-from "type=gha,scope=${ARCH}-${{ matrix.variant }}" \
+            --cache-to "type=gha,mode=max,scope=${ARCH}-${{ matrix.variant }}" \
+            -f source-image/Dockerfile . 2>&1 | tee "$log" \
+            && docker push "$TAG" 2>&1 | tee -a "$log"; then
+            status=0
+          else
+            status=$?
+          fi
+          avail=$(df -h / | awk 'NR==2 {print $4}')
+          echo "::notice title=disk after build (${{ matrix.variant }} ${{ matrix.arch }})::/ available ${avail}"
+          if [ "$status" -ne 0 ]; then
+            msg=$( { grep -vE '^#[0-9]+ (sha256|extracting|resolve|DONE|CACHED|transferring)' "$log" | grep -E 'ERROR|error|failed|No space|denied|not found' || true; } | tail -n 12 | tr '\n' ' ' | cut -c1-3000)
+            echo "::error title=buildx ${{ matrix.variant }} ${{ matrix.arch }} failed::${msg:-see job log}"
+            exit "$status"
+          fi
+          pushsum=$( { grep -E 'exporting|pushing|naming to|writing image' "$log" || true; } | tail -n 8 | tr '\n' ' ' | cut -c1-1200)
+          digest=$(docker buildx imagetools inspect "$TAG" --format '{{json .Manifest.Digest}}' 2>&1 | tr -d '"' | head -c 120)
+          echo "::notice title=pushed ${{ matrix.variant }} ${{ matrix.arch }}::${TAG} digest=${digest} | ${pushsum}"
+          if [ -z "$pushsum" ]; then
+            # 日志尾部 base64 编码后放进注解(原始文本里的字符会让注解被截断),本地解码查看
+            echo "::notice title=build log tail b64 ${{ matrix.variant }} ${{ matrix.arch }}::$(tail -n 24 "$log" | cut -c1-160 | base64 -w0)"
+            echo "::notice title=local image state ${{ matrix.variant }} ${{ matrix.arch }}::$(docker image ls --format '{{.Repository}}:{{.Tag}} {{.ID}} {{.Size}}' | grep -F 'dsh-source' | tr '\n' ';' | cut -c1-600)"
+          fi
+
+      - name: Smoke runtime (native ${{ matrix.arch }})
+        if: matrix.variant == 'runtime'
+        run: |
+          if ./source-image/ci/smoke.sh "$TAG" "${{ env.VERSION }}" "${{ needs.plan.outputs.require_landlock }}" 2>&1 | tee smoke-runtime.log; then
+            echo "smoke passed"
+          else
+            status=$?
+            echo "::error title=smoke runtime ${{ matrix.arch }} failed (exit ${status})::$(tail -n 25 smoke-runtime.log | tr '\n' ' ' | cut -c1-3000)"
+            exit "$status"
+          fi
+
+      - name: Smoke bundle (native ${{ matrix.arch }})
+        if: matrix.variant == 'bundle'
+        run: |
+          if ./source-image/ci/smoke-bundle.sh "$TAG" "${{ env.VERSION }}" 2>&1 | tee smoke-bundle.log; then
+            echo "smoke passed"
+          else
+            status=$?
+            echo "::error title=smoke bundle ${{ matrix.arch }} failed (exit ${status})::$(tail -n 25 smoke-bundle.log | tr '\n' ' ' | cut -c1-3000)"
+            exit "$status"
+          fi
+
+      - name: Export bundle image as artifact
+        if: matrix.variant == 'bundle'
+        run: |
+          # GHCR 对 bundle 单架构 tag 的保留行为异常(推送后短暂可见随即 not found),bundle 镜像改用 Artifact 交付。
+          out="dsh-source-${VERSION}-bundle-${ARCH}.tar.gz"
+          docker save "$TAG" | gzip -1 > "$out"
+          sha256sum "$out" > "${out}.sha256"
+          if [ "$(stat -c %s "$out")" -lt 1000000 ]; then
+            echo "::error title=bundle artifact ${{ matrix.arch }}::docker save produced an empty archive; is the image in the local store? $(docker image inspect "$TAG" --format '{{.Id}}' 2>&1 | head -c 200)"
+            exit 1
+          fi
+          ls -lh "$out" "${out}.sha256"
+          echo "::notice title=bundle artifact ${{ matrix.arch }}::${out} $(du -h "$out" | cut -f1) sha256 $(cut -c1-16 "${out}.sha256")"
+
+      - name: Upload bundle artifact
+        if: matrix.variant == 'bundle'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: dsh-source-${{ env.VERSION }}-bundle-${{ matrix.arch }}
+          path: |
+            dsh-source-*-bundle-*.tar.gz
+            dsh-source-*-bundle-*.tar.gz.sha256
+          retention-days: 14
+          compression-level: 0
+          if-no-files-found: error
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### DSH source image: ${{ matrix.variant }} ${{ matrix.arch }}"
+            echo ""
+            echo "- upstream commit: \`${{ needs.plan.outputs.ref }}\`"
+            echo "- platform: ${{ matrix.platform }} on ${{ matrix.runner }} (native)"
+            echo "- tag: \`${TAG}\`"
+            echo ""
+            echo '```'
+            docker buildx imagetools inspect "$TAG" 2>/dev/null | head -n 40 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  merge:
+    name: merge multi-arch manifests
+    needs: [plan, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+    steps:
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Merge
+        run: |
+          # GHCR 推送后有传播延迟:先等 runtime 的两个单架构 tag 可见,再合并
+          for arch in amd64 arm64; do
+            ref="${IMAGE}:${VERSION}-${arch}"
+            for _ in $(seq 1 36); do
+              if docker buildx imagetools inspect "$ref" >/dev/null 2>&1; then break; fi
+              sleep 5
+            done
+            if ! err=$(docker buildx imagetools inspect "$ref" 2>&1 >/dev/null); then
+              echo "::error title=merge::${ref} not visible on GHCR after 3 min: $(echo "$err" | tr '\n' ' ' | cut -c1-800)"
+              exit 1
+            fi
+            echo "visible: ${ref}"
+          done
+          if { docker buildx imagetools create --tag "${IMAGE}:${VERSION}" "${IMAGE}:${VERSION}-amd64" "${IMAGE}:${VERSION}-arm64" \
+               && docker buildx imagetools inspect "${IMAGE}:${VERSION}"; } 2>&1 | tee merge.log; then
+            echo "runtime multi-arch tag created"
+          else
+            echo "::error title=merge failed::$(tail -n 12 merge.log | tr '\n' ' ' | cut -c1-2000)"
+            exit 1
+          fi
+          # bundle 多架构 tag:尽力而为。GHCR 不保留 bundle 单架构 tag 时跳过;bundle 镜像由本流程的 Artifact 交付。
+          if docker buildx imagetools create --tag "${IMAGE}:${VERSION}-bundle" "${IMAGE}:${VERSION}-bundle-amd64" "${IMAGE}:${VERSION}-bundle-arm64" 2>&1 | tee merge-bundle.log; then
+            echo "::notice title=bundle multi-arch tag::created ${IMAGE}:${VERSION}-bundle"
+          else
+            echo "::warning title=bundle multi-arch tag skipped::GHCR does not retain the bundle per-arch tags (known issue); download bundle images from this run's artifacts. $(tail -n 2 merge-bundle.log | tr '\n' ' ' | cut -c1-400)"
+          fi

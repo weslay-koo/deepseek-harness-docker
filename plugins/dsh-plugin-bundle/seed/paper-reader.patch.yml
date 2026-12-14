@@ -1,0 +1,11 @@
+# @dsh-local/paper-reader bundle layer: the host, library and PDF reader rows.
+# `dsh plugin --profile <name> add link:<this directory>` appends this layer to
+# the profile's `dsh.profile.bundles`; override fields from the profile's own
+# `cordis.patch.yml` (a patch replaces the whole `config`).
+- insert:
+    - id: paper-reader-host
+      name: '@dsh-local/paper-reader-host'
+    - id: paper-reader-library
+      name: '@dsh-local/paper-reader-library'
+    - id: paper-reader-pdf
+      name: '@dsh-local/paper-reader-pdf'

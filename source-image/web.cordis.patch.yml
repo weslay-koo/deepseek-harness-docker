@@ -1,0 +1,7 @@
+# 只保留回环监听:让容器内的 DSH 只监听 127.0.0.1,
+# 由 dsh-web-relay.cjs 在容器网卡上转发。不含任何浏览器/桌面插件行。
+- id: webserver
+  name: '@deepseek-ai/dsh-host-webserver'
+  config:
+    host: '127.0.0.1'
+    port: !!js ctx.webStartup.port ?? 3080

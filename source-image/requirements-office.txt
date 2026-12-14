@@ -1,0 +1,12 @@
+# Office 任务所需的 Python 创作库(Office 技能用 python-docx / python-pptx / openpyxl 生成和编辑 DOCX/PPTX/XLSX)。
+# 与 requirements-paper-reading.txt 一样采用 pip 装到系统 site(PEP 668 需要 --break-system-packages);
+# 不要对同一个解释器混用 apt 的 python3-* 包。解析环境:Python 3.13 / linux aarch64 + x86_64(2026-12-03),
+# lxml 为预编译 wheel,无需 build-essential。升级时在同等环境重新解析,更新本文件并保持构建期预检通过。
+et_xmlfile==2.0.0
+lxml==6.2.1
+openpyxl==3.1.5
+packaging==25.0
+python-docx==1.2.0
+python-pptx==1.0.2
+typing_extensions==4.16.0
+xlsxwriter==3.3.5
