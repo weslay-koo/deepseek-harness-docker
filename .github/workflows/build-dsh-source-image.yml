@@ -9,7 +9,8 @@ name: Build DSH source image
 # 每个 job 只做一次构建:同一 job 内连做两次构建会因 runner 磁盘被 builder 阶段占满而立刻失败(run #21–#23)。
 #
 # 触发:
-#   - push 到 main,且改动 source-image/** 或本文件
+#   - push 到 main,且改动 source-image/**、plugins/dsh-plugin-bundle/** 或本文件
+#     (预设决定镜像里装了哪些插件;只改预设而没有重建镜像,会出现“代码已推送、镜像仍是旧的”)
 #   - workflow_dispatch(手动指定上游 commit 与镜像 tag)
 #
 # 排障:匿名 API 读不到 job 日志,但能读 check-run annotations;构建失败时日志尾部会写成 ::error:: 注解,
@@ -20,6 +21,7 @@ on:
     branches: [main]
     paths:
       - "source-image/**"
+      - "plugins/dsh-plugin-bundle/**"
       - ".github/workflows/build-dsh-source-image.yml"
   workflow_dispatch:
     inputs:
