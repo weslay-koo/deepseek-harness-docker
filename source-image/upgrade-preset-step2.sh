@@ -54,12 +54,14 @@ node -e '
 # 4) 有用户自装插件时,只为它们补装依赖(需要联网);没有则完全离线
 if [ "$user_deps" != "[]" ]; then
   echo "[upgrade] 存在用户自装插件,为其执行 pnpm install(需要访问 registry)"
-  if (cd "$P" && pnpm install --no-frozen-lockfile --reporter=append-only > /tmp/upgrade-pnpm.log 2>&1); then
+  # CI=true:预置部分刚被替换,pnpm 会要求确认是否重建 node_modules;脚本没有终端可以应答,
+  # 否则 pnpm 以 ERR_PNPM_ABORTED_REMOVE_MODULES_DIR_NO_TTY 中止。
+  if (cd "$P" && CI=true pnpm install --no-frozen-lockfile --reporter=append-only > /tmp/upgrade-pnpm.log 2>&1); then
     grep -vE '^\s*$|Progress' /tmp/upgrade-pnpm.log | tail -n 8
   else
     grep -vE '^\s*$|Progress' /tmp/upgrade-pnpm.log | tail -n 30
     cp -a "$bk/profile-package.json" "$P/package.json" 2>/dev/null || true
-    echo "[upgrade] pnpm install 失败(见上方日志)。已恢复原 package.json;请检查网络或 registry 镜像后重试" >&2
+    echo "[upgrade] pnpm install 失败(见上方日志)。已恢复原 package.json;按上方日志中的错误处理" >&2
     exit 1
   fi
 fi
