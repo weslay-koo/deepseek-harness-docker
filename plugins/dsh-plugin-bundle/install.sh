@@ -108,20 +108,20 @@ say "  profile → $PROFILE_DIR"
 # 不能用相对规格：bundle 层自身的 node_modules 目录在 pnpm 安装后才存在，相对路径解析不到 packages/。
 if [ "$DRY_RUN" = 0 ]; then
   READER_PKGS="$PACKAGES_DIR/paper-reader"
-  READER_BUNDLE="$PACKAGES_DIR/paper-reader-bundle-0.1.2.tgz"
+  READER_BUNDLE="$PACKAGES_DIR/paper-reader-bundle-0.1.4.tgz"
   rm -rf "$PACKAGES_DIR/.reader-src"; mkdir -p "$PACKAGES_DIR/.reader-src/package"
   cp "$SEED/paper-reader.patch.yml" "$PACKAGES_DIR/.reader-src/package/cordis.patch.yml"
   {
     echo '{'
     echo '  "name": "@dsh-local/paper-reader",'
-    echo '  "version": "0.1.2",'
+    echo '  "version": "0.1.4",'
     echo '  "private": true,'
     echo '  "type": "module",'
     echo '  "dsh": { "bundle": { "patch": "./cordis.patch.yml" } },'
     echo '  "dependencies": {'
-    echo "    \"@dsh-local/paper-reader-host\": \"file:$READER_PKGS/dsh-local-paper-reader-host-0.1.2.tgz\","
-    echo "    \"@dsh-local/paper-reader-library\": \"file:$READER_PKGS/dsh-local-paper-reader-library-0.1.2.tgz\","
-    echo "    \"@dsh-local/paper-reader-pdf\": \"file:$READER_PKGS/dsh-local-paper-reader-pdf-0.1.2.tgz\""
+    echo "    \"@dsh-local/paper-reader-host\": \"file:$READER_PKGS/dsh-local-paper-reader-host-0.1.4.tgz\","
+    echo "    \"@dsh-local/paper-reader-library\": \"file:$READER_PKGS/dsh-local-paper-reader-library-0.1.4.tgz\","
+    echo "    \"@dsh-local/paper-reader-pdf\": \"file:$READER_PKGS/dsh-local-paper-reader-pdf-0.1.4.tgz\""
     echo '  }'
     echo '}'
   } > "$PACKAGES_DIR/.reader-src/package/package.json"
