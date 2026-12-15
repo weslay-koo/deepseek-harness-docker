@@ -9,7 +9,7 @@ allowBuilds:
   sharp: true
   'dsh-vision-proxy@0.4.1': true
   # file: 规格必须写全限定名 <name>@file:<spec>
-  '@dsh-local/paper-search@file:../../packages/dsh-local-paper-search-0.4.2.tgz': true
+  '@dsh-local/paper-search@file:../../packages/dsh-local-paper-search-0.4.4.tgz': true
   'dsh-todo-panel@file:../../packages/dsh-todo-panel-0.2.1.tgz': true
 
 minimumReleaseAgeExclude:

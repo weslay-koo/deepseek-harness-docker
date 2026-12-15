@@ -15,7 +15,7 @@
     "dsh-todo-panel": "file:../../packages/dsh-todo-panel-0.2.1.tgz",
     "dsh-vision-proxy": "0.4.1",
     "@dsh-local/paper-reader": "file:../../packages/paper-reader-bundle-0.1.2.tgz",
-    "@dsh-local/paper-search": "file:../../packages/dsh-local-paper-search-0.4.2.tgz"
+    "@dsh-local/paper-search": "file:../../packages/dsh-local-paper-search-0.4.4.tgz"
   },
   "dsh": {
     "profile": {
